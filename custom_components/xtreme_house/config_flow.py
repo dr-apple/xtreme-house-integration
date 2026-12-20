@@ -89,9 +89,8 @@ class XtremeHouseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
     """Verknüpfungen anlegen und entfernen."""
 
-    def __init__(self) -> None:
-        self._channel: int | None = None
-        self._mode: str | None = None
+    _channel: int | None = None
+    _mode: str | None = None
 
     def _bindings(self) -> list[dict]:
         return list(self.config_entry.options.get("bindings", []))

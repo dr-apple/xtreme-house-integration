@@ -10,7 +10,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
-from .binding import SERVICES, bindings_for, parse_event, unique_id_for
+from .binding import bindings_for, parse_event, unique_id_for
 from .const import DOMAIN, SOURCE_DISCOVERY
 from .discovery import async_find_modules
 
@@ -65,6 +65,24 @@ def _entity_for(hass: HomeAssistant, module: str, channel: int, kind: str) -> st
     return None
 
 
+def _call_for(entity_id: str, action: str) -> tuple[str, str, dict] | None:
+    """Dienst für eine Entität und Aktion. Schloss und Ventil haben eigene Dienste."""
+    domain = entity_id.split(".", 1)[0]
+    if domain == "lock":
+        services = {"on": "unlock", "off": "lock"}
+        return ("lock", services[action], {"entity_id": entity_id}) if action in services else None
+    if domain == "valve":
+        services = {"on": "open_valve", "off": "close_valve"}
+        return ("valve", services[action], {"entity_id": entity_id}) if action in services else None
+    if domain == "cover":
+        services = {"toggle": "toggle", "open": "open_cover", "close": "close_cover", "stop": "stop_cover"}
+        return ("cover", services[action], {"entity_id": entity_id}) if action in services else None
+    services = {"toggle": "toggle", "on": "turn_on", "off": "turn_off"}
+    if action not in services:
+        return None
+    return ("homeassistant", services[action], {"entity_id": entity_id})
+
+
 async def _handle_event(hass: HomeAssistant, entry: ConfigEntry, payload: str) -> None:
     """Taster-Ereignis ausführen: alle passenden Verknüpfungen auslösen."""
     parsed = parse_event(payload)
@@ -73,12 +91,13 @@ async def _handle_event(hass: HomeAssistant, entry: ConfigEntry, payload: str) -
     channel, mode = parsed
     for binding in bindings_for(entry.options.get("bindings", []), channel, mode):
         for target in binding["targets"]:
-            service = SERVICES.get((target["kind"], binding["action"]))
             entity_id = _entity_for(hass, target["module"], target["channel"], target["kind"])
-            if not service or not entity_id:
+            if not entity_id:
                 continue
-            domain, name = service
-            await hass.services.async_call(domain, name, {"entity_id": entity_id})
+            call = _call_for(entity_id, binding["action"])
+            if call:
+                domain, name, data = call
+                await hass.services.async_call(domain, name, data)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
