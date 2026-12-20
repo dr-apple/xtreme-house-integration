@@ -98,9 +98,3 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Modul entfernen."""
     return True
 
-
-async def async_get_options_flow(config_entry: ConfigEntry):
-    """Optionen: Verknüpfungen bearbeiten."""
-    from .config_flow import XtremeHouseOptionsFlow
-
-    return XtremeHouseOptionsFlow()
