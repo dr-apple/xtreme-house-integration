@@ -2,6 +2,8 @@
 
 DOMAIN = "xtreme_house"
 
+SOURCE_DISCOVERY = "discovery"
+
 # Tastermodi
 MODE_SINGLE = "single"
 MODE_DOUBLE = "double"

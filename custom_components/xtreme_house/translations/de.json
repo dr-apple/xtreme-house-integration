@@ -2,12 +2,24 @@
   "config": {
     "step": {
       "user": {
-        "title": "xtreme house",
-        "description": "Richtet xtreme house ein. Danach werden gefundene Module automatisch aufgelistet."
+        "title": "xtreme-house-Modul hinzufügen",
+        "description": "Wähle ein gefundenes Modul, das noch nicht eingerichtet ist.",
+        "data": {
+          "module": "Modul"
+        }
+      },
+      "discovery": {
+        "title": "Neues xtreme-house-Modul gefunden"
+      },
+      "confirm": {
+        "title": "Modul einrichten",
+        "description": "{name} ({channels} Kanäle) wurde in Home Assistant gefunden. Jetzt einrichten?"
       }
     },
     "abort": {
-      "single_instance_allowed": "xtreme house ist bereits eingerichtet."
+      "single_instance_allowed": "xtreme house ist bereits eingerichtet.",
+      "no_new_modules": "Keine neuen Module gefunden.",
+      "already_configured": "Dieses Modul ist bereits eingerichtet."
     }
   }
 }
