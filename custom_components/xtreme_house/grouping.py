@@ -71,12 +71,21 @@ def _words(text: str) -> set[str]:
     return {w for w in cleaned.split() if w and w not in _STOPWORDS}
 
 
+def _same_word(a: str, b: str) -> bool:
+    """Gleiches Wort oder ein Wortanfang von mindestens 4 Buchstaben (Garage ~ Garagentor)."""
+    if a == b:
+        return True
+    shorter = min(len(a), len(b))
+    return shorter >= 4 and (a.startswith(b) or b.startswith(a))
+
+
 def suggest_targets(
     source_name: str, source_area: str | None, modules: list[Module]
 ) -> list[tuple[str, Channel]]:
     """Vorschläge für Ziele: passende Kanäle nach Name und Raum, bestes zuerst.
 
-    Ein Treffer bei gleichem Namen zählt doppelt, ein gleicher Raum einmal dazu.
+    Jedes Namenswort, das ein Wort des Ziels trifft (gleich oder Wortanfang), zählt doppelt,
+    ein gleicher Raum einmal dazu. Kanalnummern spielen keine Rolle.
     Kanäle ohne Namensbezug werden nicht vorgeschlagen.
     """
     wanted = _words(source_name)
@@ -85,7 +94,9 @@ def suggest_targets(
         for channel in module.channels:
             if channel.name.lower() == "belegt":
                 continue
-            score = 2 * len(wanted & _words(channel.name))
+            target_words = _words(channel.name)
+            hits = sum(1 for w in wanted if any(_same_word(w, t) for t in target_words))
+            score = 2 * hits
             if score and source_area and channel.area == source_area:
                 score += 1
             if score:
