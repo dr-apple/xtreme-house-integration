@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "xtreme house",
+        "description": "Richtet xtreme house ein. Danach werden gefundene Module automatisch aufgelistet."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "xtreme house ist bereits eingerichtet."
+    }
+  }
+}
