@@ -2,25 +2,27 @@
 
 from __future__ import annotations
 
-import re
+import json
 
-MODES = ("single", "double", "long")
+MODES = ("single", "double", "triple", "long")
 ACTIONS = ("toggle", "on", "off", "open", "close", "stop")
 # Welche Aktionen zu welchem Ziel passen: ch = Schalter, rl = Rollladen
 ACTIONS_FOR_KIND = {
     "ch": ("toggle", "on", "off"),
     "rl": ("toggle", "open", "close", "stop"),
 }
-# Ereignis vom Taster-Modul: "ch03:single"
-_EVENT = re.compile(r"^ch(?P<num>\d{2}):(?P<mode>single|double|long)$")
-
-
 def parse_event(payload: str) -> tuple[int, str] | None:
-    """Ereignis vom Taster lesen: "ch03:double" -> (3, "double")."""
-    match = _EVENT.match(payload.strip())
-    if not match:
+    """Ereignis vom Taster lesen. Payload: {"ch": 3, "event_type": "single"} -> (3, "single")."""
+    try:
+        data = json.loads(payload)
+    except (TypeError, ValueError):
         return None
-    return int(match["num"]), match["mode"]
+    if not isinstance(data, dict):
+        return None
+    channel, mode = data.get("ch"), data.get("event_type")
+    if not isinstance(channel, int) or isinstance(channel, bool) or mode not in MODES:
+        return None
+    return channel, mode
 
 
 def make_binding(channel: int, mode: str, action: str, targets: list[dict]) -> dict:

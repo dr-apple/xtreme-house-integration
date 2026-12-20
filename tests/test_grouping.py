@@ -48,8 +48,10 @@ class BindingTest(unittest.TestCase):
     def test_parse_event(self):
         from binding import parse_event
 
-        self.assertEqual(parse_event("ch03:double"), (3, "double"))
-        self.assertIsNone(parse_event("ch03:triple"))
+        self.assertEqual(parse_event('{"ch":3,"event_type":"double"}'), (3, "double"))
+        self.assertEqual(parse_event('{"ch":16,"event_type":"triple"}'), (16, "triple"))
+        self.assertIsNone(parse_event('{"ch":3,"event_type":"quad"}'))
+        self.assertIsNone(parse_event("ch03:double"))
         self.assertIsNone(parse_event("foo"))
 
     def test_make_binding_rejects_wrong_action(self):
