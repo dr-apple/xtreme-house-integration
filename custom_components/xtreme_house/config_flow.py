@@ -97,7 +97,7 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input: dict | None = None) -> FlowResult:
         """Menü: hinzufügen oder entfernen."""
-        return self.async_show_menu(step_id="menu", menu_options=["add_channel", "remove"])
+        return self.async_show_menu(step_id="init", menu_options=["add_channel", "remove"])
 
     async def async_step_add_channel(self, user_input: dict | None = None) -> FlowResult:
         """Taster-Kanal und Modus wählen."""
