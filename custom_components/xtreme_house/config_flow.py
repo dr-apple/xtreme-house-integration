@@ -209,7 +209,54 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input: dict | None = None) -> FlowResult:
         """Menü: hinzufügen oder entfernen."""
-        return self.async_show_menu(step_id="init", menu_options=["add_channel", "remove"])
+        return self.async_show_menu(step_id="init", menu_options=["mapping", "add_channel", "remove"])
+
+    async def async_step_mapping(self, user_input: dict | None = None) -> FlowResult:
+        """Übersicht: jeder Eingangskanal links, Zielgerät rechts. Vergleichen und anpassen."""
+        own = self._own_module()
+        if own is None or not own.channels:
+            return self.async_abort(reason="no_channels")
+        scope = [m for m in async_find_modules(self.hass) if m.key != own.key]
+        bindings = self._bindings()
+        is_simple = lambda b: b["mode"] == "single" and b["action"] == "toggle" and len(b["targets"]) == 1
+        own_numbers = {c.number for c in own.channels}
+
+        if user_input is not None:
+            kept = [b for b in bindings if not (b["channel"] in own_numbers and is_simple(b))]
+            new = []
+            for channel in own.channels:
+                value = user_input.get(f"c{channel.number}", NONE)
+                if value != NONE:
+                    new.append(make_binding(channel.number, "single", "toggle", [_parse_target(value)]))
+            return self.async_create_entry(title="", data={**self.config_entry.options, "bindings": kept + new})
+
+        current = {
+            b["channel"]: _target_value(b["targets"][0]["module"], b["targets"][0]["channel"], b["targets"][0]["kind"])
+            for b in bindings
+            if is_simple(b)
+        }
+        fields = {}
+        summary = []
+        for channel in own.channels:
+            if channel.number in current:
+                default = current[channel.number]
+            else:
+                suggestion = suggest_targets(channel.name, channel.area, scope)
+                default = _target_value(suggestion[0][0], suggestion[0][1].number, suggestion[0][1].kind) if suggestion else NONE
+            summary.append(
+                f"Kanal {channel.number}: {channel.name}" + (f" ({channel.area})" if channel.area else "")
+            )
+            fields[vol.Optional(f"c{channel.number}", default=default)] = SelectSelector(
+                SelectSelectorConfig(
+                    options=[SelectOptionDict(value=NONE, label="keine Zuordnung")] + _target_options(scope),
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            )
+        return self.async_show_form(
+            step_id="mapping",
+            data_schema=vol.Schema(fields),
+            description_placeholders={"channels": "\n".join(summary)},
+        )
 
     async def async_step_add_channel(self, user_input: dict | None = None) -> FlowResult:
         """Taster-Kanal und Modus wählen."""

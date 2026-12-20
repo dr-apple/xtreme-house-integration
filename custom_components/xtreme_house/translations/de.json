@@ -48,9 +48,14 @@
       "init": {
         "title": "Taster-Verknüpfungen",
         "menu_options": {
+          "mapping": "Zuordnung zu anderen Modulen",
           "add_channel": "Verknüpfung hinzufügen",
           "remove": "Verknüpfung entfernen"
         }
+      },
+      "mapping": {
+        "title": "Zuordnung der Eingänge",
+        "description": "Links der Eingangskanal, rechts das Ziel. Vorschläge nach Gerätename und Raum, nie nach Kanalnummer.\n\n{channels}"
       },
       "add_channel": {
         "title": "Taster-Kanal",
