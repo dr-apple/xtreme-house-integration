@@ -1,15 +1,21 @@
-"""xtreme house: Module aus MQTT-Discovery finden und neue Module melden."""
+"""xtreme house: Module finden, neue Module melden und Taster mit Ausgängen verknüpfen."""
 
 from __future__ import annotations
 
+from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
+from .binding import SERVICES, bindings_for, parse_event, unique_id_for
 from .const import DOMAIN, SOURCE_DISCOVERY
 from .discovery import async_find_modules
+
+# Plattformen, auf denen Kanal-Geräte der Relais-Firmware als Entität liegen können
+_CHANNEL_DOMAINS = ("switch", "light", "fan", "siren", "valve", "lock")
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -46,13 +52,55 @@ async def async_check_new_modules(hass: HomeAssistant) -> None:
         )
 
 
+def _entity_for(hass: HomeAssistant, module: str, channel: int, kind: str) -> str | None:
+    """Entity eines Kanals über seine eindeutige Kennung finden (bleibt bei Umbenennung gleich)."""
+    registry = er.async_get(hass)
+    uid = unique_id_for(module, channel, kind)
+    if kind == "rl":
+        return registry.async_get_entity_id("cover", "mqtt", uid)
+    for domain in _CHANNEL_DOMAINS:
+        entity_id = registry.async_get_entity_id(domain, "mqtt", uid)
+        if entity_id:
+            return entity_id
+    return None
+
+
+async def _handle_event(hass: HomeAssistant, entry: ConfigEntry, payload: str) -> None:
+    """Taster-Ereignis ausführen: alle passenden Verknüpfungen auslösen."""
+    parsed = parse_event(payload)
+    if not parsed:
+        return
+    channel, mode = parsed
+    for binding in bindings_for(entry.options.get("bindings", []), channel, mode):
+        for target in binding["targets"]:
+            service = SERVICES.get((target["kind"], binding["action"]))
+            entity_id = _entity_for(hass, target["module"], target["channel"], target["kind"])
+            if not service or not entity_id:
+                continue
+            domain, name = service
+            await hass.services.async_call(domain, name, {"entity_id": entity_id})
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Eingerichtetes Modul laden."""
-    hass.data.setdefault(DOMAIN, {"asked": set()})[entry.entry_id] = {"key": entry.unique_id}
+    """Modul einrichten. Taster-Module hören auf ihre Ereignisse."""
+    hass.data.setdefault(DOMAIN, {"asked": set()})
+
+    @callback
+    def _on_event(msg) -> None:
+        hass.async_create_task(_handle_event(hass, entry, msg.payload))
+
+    unsub = await mqtt.async_subscribe(hass, f"{entry.unique_id}/event", _on_event)
+    entry.async_on_unload(unsub)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Modul entfernen."""
-    hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
     return True
+
+
+async def async_get_options_flow(config_entry: ConfigEntry):
+    """Optionen: Verknüpfungen bearbeiten."""
+    from .config_flow import XtremeHouseOptionsFlow
+
+    return XtremeHouseOptionsFlow()

@@ -21,5 +21,43 @@
       "no_new_modules": "Keine neuen Module gefunden.",
       "already_configured": "Dieses Modul ist bereits eingerichtet."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Taster-Verknüpfungen",
+        "menu_options": {
+          "add_channel": "Verknüpfung hinzufügen",
+          "remove": "Verknüpfung entfernen"
+        }
+      },
+      "add_channel": {
+        "title": "Taster-Kanal",
+        "data": {
+          "channel": "Taster-Kanal",
+          "mode": "Tastermodus"
+        }
+      },
+      "add_targets": {
+        "title": "Ausgänge",
+        "data": {
+          "targets": "Ausgänge",
+          "action": "Aktion"
+        }
+      },
+      "remove": {
+        "title": "Verknüpfung entfernen",
+        "data": {
+          "binding": "Verknüpfung"
+        }
+      }
+    },
+    "abort": {
+      "no_channels": "Dieses Modul hat keine Kanäle zum Verknüpfen.",
+      "no_bindings": "Noch keine Verknüpfungen."
+    },
+    "error": {
+      "action_mismatch": "Die Aktion passt nicht zu allen gewählten Ausgängen."
+    }
   }
 }

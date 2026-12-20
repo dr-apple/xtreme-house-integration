@@ -21,5 +21,43 @@
       "no_new_modules": "No new modules found.",
       "already_configured": "This module is already set up."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Taster links",
+        "menu_options": {
+          "add_channel": "Add link",
+          "remove": "Remove link"
+        }
+      },
+      "add_channel": {
+        "title": "Input channel",
+        "data": {
+          "channel": "Input channel",
+          "mode": "Press mode"
+        }
+      },
+      "add_targets": {
+        "title": "Targets",
+        "data": {
+          "targets": "Outputs",
+          "action": "Action"
+        }
+      },
+      "remove": {
+        "title": "Remove link",
+        "data": {
+          "binding": "Link"
+        }
+      }
+    },
+    "abort": {
+      "no_channels": "This module has no channels to link.",
+      "no_bindings": "No links yet."
+    },
+    "error": {
+      "action_mismatch": "The action does not fit all selected outputs."
+    }
   }
 }

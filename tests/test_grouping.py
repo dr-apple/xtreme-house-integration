@@ -42,3 +42,41 @@ class GroupingTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BindingTest(unittest.TestCase):
+    def test_parse_event(self):
+        from binding import parse_event
+
+        self.assertEqual(parse_event("ch03:double"), (3, "double"))
+        self.assertIsNone(parse_event("ch03:triple"))
+        self.assertIsNone(parse_event("foo"))
+
+    def test_make_binding_rejects_wrong_action(self):
+        from binding import make_binding
+
+        with self.assertRaises(ValueError):
+            make_binding(1, "single", "open", [{"module": "m", "channel": 2, "kind": "ch"}])
+        ok = make_binding(1, "single", "toggle", [{"module": "m", "channel": 2, "kind": "ch"}])
+        self.assertEqual(ok["action"], "toggle")
+
+    def test_bindings_filter(self):
+        from binding import bindings_for, make_binding
+
+        b1 = make_binding(1, "single", "toggle", [{"module": "m", "channel": 2, "kind": "ch"}])
+        b2 = make_binding(1, "long", "off", [{"module": "m", "channel": 2, "kind": "ch"}])
+        self.assertEqual(bindings_for([b1, b2], 1, "single"), [b1])
+
+    def test_suggest_by_name_and_room(self):
+        from grouping import suggest_targets
+
+        devices = [
+            {"identifiers": ["relais16-kueche"], "name": "Küche", "area": "Küche", "manufacturer": "xtreme house"},
+            {"identifiers": ["relais16-kueche_ch02"], "name": "Licht Küche", "area": "Küche", "manufacturer": "xtreme house"},
+            {"identifiers": ["relais16-kueche_ch05"], "name": "Ventilator", "area": "Küche", "manufacturer": "xtreme house"},
+            {"identifiers": ["dimmer16-flur"], "name": "Dimmer Flur", "area": "Flur", "manufacturer": "xtreme house"},
+            {"identifiers": ["dimmer16-flur_ch01"], "name": "Licht Küche", "area": "Flur", "manufacturer": "xtreme house"},
+        ]
+        suggestions = suggest_targets("Licht Küche", "Küche", group_devices(devices))
+        self.assertEqual(suggestions[0][0], "relais16-kueche")  # gleicher Name und Raum zuerst
+        self.assertEqual(len(suggestions), 2)

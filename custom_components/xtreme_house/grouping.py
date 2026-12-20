@@ -61,3 +61,34 @@ def group_devices(devices: Iterable[dict]) -> list[Module]:
     for module in modules.values():
         module.channels.sort(key=lambda c: c.number)
     return sorted(modules.values(), key=lambda m: m.key)
+
+
+_STOPWORDS = {"licht", "der", "die", "das", "und", "im", "in", "am"}
+
+
+def _words(text: str) -> set[str]:
+    cleaned = text.lower().replace("-", " ").replace("_", " ")
+    return {w for w in cleaned.split() if w and w not in _STOPWORDS}
+
+
+def suggest_targets(
+    source_name: str, source_area: str | None, modules: list[Module]
+) -> list[tuple[str, Channel]]:
+    """Vorschläge für Ziele: passende Kanäle nach Name und Raum, bestes zuerst.
+
+    Ein Treffer bei gleichem Namen zählt doppelt, ein gleicher Raum einmal dazu.
+    Kanäle ohne Namensbezug werden nicht vorgeschlagen.
+    """
+    wanted = _words(source_name)
+    scored: list[tuple[int, str, Channel]] = []
+    for module in modules:
+        for channel in module.channels:
+            if channel.name.lower() == "belegt":
+                continue
+            score = 2 * len(wanted & _words(channel.name))
+            if score and source_area and channel.area == source_area:
+                score += 1
+            if score:
+                scored.append((score, module.key, channel))
+    scored.sort(key=lambda t: (-t[0], t[1], t[2].number))
+    return [(key, ch) for _, key, ch in scored]
