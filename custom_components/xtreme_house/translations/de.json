@@ -14,11 +14,32 @@
       "confirm": {
         "title": "Modul einrichten",
         "description": "{name} ({channels} Kanäle) wurde in Home Assistant gefunden. Jetzt einrichten?"
+      },
+      "setup_mode": {
+        "title": "Konfiguration",
+        "description": "Soll die vorhandene Konfiguration übernommen werden, oder ist das ein neues Gerät?",
+        "data": { "mode": "Vorgehen" }
+      },
+      "link_type": {
+        "title": "Zuordnung",
+        "description": "Soll das Modul 1:1 mit einem anderen Modul verknüpft werden, oder Kanal für Kanal über mehrere Module?",
+        "data": { "link": "Zuordnung" }
+      },
+      "pair_target": {
+        "title": "Zielmodul",
+        "description": "Mit welchem Modul soll 1:1 verknüpft werden?",
+        "data": { "module": "Zielmodul" }
+      },
+      "mapping": {
+        "title": "Zuordnung der Eingänge",
+        "description": "Pro Eingangskanal das Ziel wählen. Vorschläge kommen nach Gerätename und Raum, nie nach Kanalnummer.\n\n{channels}"
       }
     },
     "abort": {
       "single_instance_allowed": "xtreme house ist bereits eingerichtet.",
       "no_new_modules": "Keine neuen Module gefunden.",
+      "no_targets": "Kein anderes Modul zum Verknüpfen gefunden.",
+      "no_channels": "Dieses Modul hat keine Kanäle.",
       "already_configured": "Dieses Modul ist bereits eingerichtet."
     }
   },

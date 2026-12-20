@@ -1,4 +1,4 @@
-"""Einrichtung der xtreme-house-Module und Verknüpfungen Taster -> Ausgänge."""
+"""Einrichtung der xtreme-house-Module als Assistent, und Optionen für Verknüpfungen."""
 
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ from .const import DOMAIN
 from .discovery import async_find_modules
 from .grouping import suggest_targets
 
+NONE = "none"
+
 
 def _target_value(module: str, channel: int, kind: str) -> str:
     return f"{module}|{channel}|{kind}"
@@ -27,15 +29,26 @@ def _parse_target(value: str) -> dict:
     return {"module": module, "channel": int(channel), "kind": kind}
 
 
+def _target_options(modules) -> list[SelectOptionDict]:
+    return [
+        SelectOptionDict(
+            value=_target_value(m.key, c.number, c.kind),
+            label=f"{m.name} – Kanal {c.number}: {c.name}" + (f" ({c.area})" if c.area else ""),
+        )
+        for m in modules
+        for c in m.channels
+    ]
+
+
 class XtremeHouseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Richtet ein gefundenes Modul ein."""
+    """Assistent: ein gefundenes Modul einrichten und Eingänge zuordnen."""
 
     VERSION = 1
 
-    def __init__(self) -> None:
-        self._key = ""
-        self._name = ""
-        self._channels = 0
+    _key: str = ""
+    _name: str = ""
+    _channels: int = 0
+    _scope: list | None = None  # Ziel-Module; None = alle anderen Module
 
     async def async_step_discovery(self, discovery_info: dict) -> FlowResult:
         """Automatisch gemeldetes neues Modul."""
@@ -55,23 +68,122 @@ class XtremeHouseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         schema = vol.Schema(
             {
                 vol.Required("module"): SelectSelector(
-                    SelectSelectorConfig(
-                        options=[SelectOptionDict(value=m.key, label=m.name) for m in modules],
-                    )
+                    SelectSelectorConfig(options=[SelectOptionDict(value=m.key, label=m.name) for m in modules])
                 )
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema)
 
     async def async_step_confirm(self, user_input: dict | None = None) -> FlowResult:
-        """Bestätigen und Eintrag anlegen."""
+        """Modul bestätigen. Der Eintrag wird erst am Ende angelegt."""
         await self.async_set_unique_id(self._key)
         self._abort_if_unique_id_configured()
         if user_input is not None:
-            return self.async_create_entry(title=self._name, data={"key": self._key})
+            return await self.async_step_setup_mode()
         return self.async_show_form(
             step_id="confirm",
             description_placeholders={"name": self._name, "channels": str(self._channels)},
+        )
+
+    async def async_step_setup_mode(self, user_input: dict | None = None) -> FlowResult:
+        """Konfiguration behalten (Vorschläge nach Name und Raum) oder als neu behandeln."""
+        if user_input is not None:
+            if user_input["mode"] == "keep":
+                self._scope = None
+                return await self.async_step_mapping()
+            return await self.async_step_link_type()
+        schema = vol.Schema(
+            {
+                vol.Required("mode", default="keep"): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            SelectOptionDict(value="keep", label="Konfiguration behalten und passende Geräte suchen"),
+                            SelectOptionDict(value="new", label="Als neues Gerät einrichten"),
+                        ],
+                        mode=SelectSelectorMode.LIST,
+                    )
+                )
+            }
+        )
+        return self.async_show_form(step_id="setup_mode", data_schema=schema)
+
+    async def async_step_link_type(self, user_input: dict | None = None) -> FlowResult:
+        """Neues Gerät: 1:1 mit einem Modul oder Kanal für Kanal."""
+        if user_input is not None:
+            if user_input["link"] == "pair":
+                return await self.async_step_pair_target()
+            self._scope = None
+            return await self.async_step_mapping()
+        schema = vol.Schema(
+            {
+                vol.Required("link", default="pair"): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            SelectOptionDict(value="pair", label="1:1 mit einem Modul verknüpfen"),
+                            SelectOptionDict(value="channels", label="Kanal für Kanal, über mehrere Module"),
+                        ],
+                        mode=SelectSelectorMode.LIST,
+                    )
+                )
+            }
+        )
+        return self.async_show_form(step_id="link_type", data_schema=schema)
+
+    async def async_step_pair_target(self, user_input: dict | None = None) -> FlowResult:
+        """Zielmodul für die 1:1-Verknüpfung wählen."""
+        others = [m for m in async_find_modules(self.hass) if m.key != self._key]
+        if not others:
+            return self.async_abort(reason="no_targets")
+        if user_input is not None:
+            self._scope = [m for m in others if m.key == user_input["module"]]
+            return await self.async_step_mapping()
+        schema = vol.Schema(
+            {
+                vol.Required("module"): SelectSelector(
+                    SelectSelectorConfig(options=[SelectOptionDict(value=m.key, label=m.name) for m in others])
+                )
+            }
+        )
+        return self.async_show_form(step_id="pair_target", data_schema=schema)
+
+    async def async_step_mapping(self, user_input: dict | None = None) -> FlowResult:
+        """Zuordnung je Eingangskanal. Vorschläge sind nach Name und Raum vorausgewählt."""
+        own = next((m for m in async_find_modules(self.hass) if m.key == self._key), None)
+        if own is None or not own.channels:
+            return self.async_abort(reason="no_channels")
+        all_modules = async_find_modules(self.hass)
+        scope = self._scope if self._scope is not None else [m for m in all_modules if m.key != self._key]
+        options = _target_options(scope)
+
+        if user_input is not None:
+            bindings = []
+            for channel in own.channels:
+                value = user_input.get(f"c{channel.number}", NONE)
+                if value == NONE:
+                    continue
+                bindings.append(make_binding(channel.number, "single", "toggle", [_parse_target(value)]))
+            return self.async_create_entry(
+                title=self._name,
+                data={"key": self._key},
+                options={"bindings": bindings},
+            )
+
+        fields = {}
+        summary = []
+        for channel in own.channels:
+            suggestion = suggest_targets(channel.name, channel.area, scope)
+            default = _target_value(*(suggestion[0][0], suggestion[0][1].number, suggestion[0][1].kind)) if suggestion else NONE
+            summary.append(f"Kanal {channel.number}: {channel.name}" + (f" ({channel.area})" if channel.area else ""))
+            fields[vol.Optional(f"c{channel.number}", default=default)] = SelectSelector(
+                SelectSelectorConfig(
+                    options=[SelectOptionDict(value=NONE, label="keine Zuordnung")] + options,
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            )
+        return self.async_show_form(
+            step_id="mapping",
+            data_schema=vol.Schema(fields),
+            description_placeholders={"channels": "\n".join(summary)},
         )
 
     def _take(self, info: dict) -> None:
@@ -131,14 +243,6 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
         modules = async_find_modules(self.hass)
         own = self._own_module()
         source = next(c for c in own.channels if c.number == self._channel)
-        options = [
-            SelectOptionDict(
-                value=_target_value(m.key, c.number, c.kind),
-                label=f"{m.name} – Kanal {c.number}: {c.name}",
-            )
-            for m in modules
-            for c in m.channels
-        ]
         if user_input is not None:
             targets = [_parse_target(v) for v in user_input["targets"]]
             try:
@@ -156,7 +260,7 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
         schema = vol.Schema(
             {
                 vol.Required("targets", default=suggested): SelectSelector(
-                    SelectSelectorConfig(options=options, multiple=True, mode=SelectSelectorMode.DROPDOWN)
+                    SelectSelectorConfig(options=_target_options(modules), multiple=True, mode=SelectSelectorMode.DROPDOWN)
                 ),
                 vol.Required("action", default="toggle"): SelectSelector(
                     SelectSelectorConfig(
@@ -181,9 +285,7 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
             {
                 vol.Required("binding"): SelectSelector(
                     SelectSelectorConfig(
-                        options=[
-                            SelectOptionDict(value=str(i), label=_describe(b)) for i, b in enumerate(bindings)
-                        ]
+                        options=[SelectOptionDict(value=str(i), label=_describe(b)) for i, b in enumerate(bindings)]
                     )
                 )
             }
