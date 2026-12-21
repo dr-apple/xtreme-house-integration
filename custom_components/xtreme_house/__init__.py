@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
@@ -13,6 +15,8 @@ from .automations import build_module_automation, merge_automations
 from .binding import unique_id_for
 from .const import DOMAIN, SOURCE_DISCOVERY
 from .discovery import async_find_modules
+
+_LOGGER = logging.getLogger(__name__)
 
 # Plattformen, auf denen Kanal-Geräte der Relais-Firmware als Entität liegen können
 _CHANNEL_DOMAINS = ("switch", "light", "fan", "siren", "valve", "lock")
@@ -174,12 +178,15 @@ async def _ensure_category(hass: HomeAssistant) -> str | None:
     """Kategorie "xtreme house" für Automationen suchen und bei Bedarf anlegen."""
     from homeassistant.helpers import category_registry as cr
 
-    registry = cr.async_get(hass)
-    for category in registry.async_list_categories("automation"):
-        if category.name == AUTOMATION_CATEGORY:
-            return category.category_id
-    created = registry.async_create("automation", AUTOMATION_CATEGORY)
-    return created.category_id
+    try:
+        registry = cr.async_get(hass)
+        for category in registry.async_list_categories("automation"):
+            if category.name == AUTOMATION_CATEGORY:
+                return category.category_id
+        return registry.async_create("automation", AUTOMATION_CATEGORY).category_id
+    except Exception:  # Kategorie ist nur Zierde: ohne sie trotzdem Automation schreiben
+        _LOGGER.exception("Kategorie %s konnte nicht angelegt werden", AUTOMATION_CATEGORY)
+        return None
 
 
 async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry) -> None:
