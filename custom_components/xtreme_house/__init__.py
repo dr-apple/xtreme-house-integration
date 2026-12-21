@@ -65,6 +65,10 @@ def _entity_for(hass: HomeAssistant, module: str, channel: int, kind: str) -> st
     return None
 
 
+# Schalter-Arten, bei denen "umschalten" als expliziter Ein/Aus-Befehl gesendet wird
+_EXPLICIT_DOMAINS = ("switch", "light", "fan", "siren")
+
+
 def _call_for(entity_id: str, action: str) -> tuple[str, str, dict] | None:
     """Dienst für eine Entität und Aktion. Schloss und Ventil haben eigene Dienste."""
     domain = entity_id.split(".", 1)[0]
@@ -94,6 +98,20 @@ async def _handle_event(hass: HomeAssistant, entry: ConfigEntry, payload: str) -
         for target in binding["targets"]:
             entity_id = _entity_for(hass, target["module"], target["channel"], target["kind"])
             if not entity_id:
+                continue
+            if binding["action"] == "toggle" and entity_id.split(".", 1)[0] in _EXPLICIT_DOMAINS:
+                # Umschalten nicht über den HA-Zustand, der dem Relais hinterherhinkt:
+                # die Integration merkt sich den zuletzt gesendeten Zustand und sendet den Gegenbefehl.
+                last = hass.data[DOMAIN].setdefault("last", {})
+                current = last.get(entity_id)
+                if current is None:
+                    state = hass.states.get(entity_id)
+                    current = state is not None and state.state == "on"
+                desired = not current
+                last[entity_id] = desired
+                await hass.services.async_call(
+                    "homeassistant", "turn_on" if desired else "turn_off", {"entity_id": entity_id}
+                )
                 continue
             call = _call_for(entity_id, binding["action"])
             if call:
