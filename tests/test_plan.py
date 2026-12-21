@@ -114,5 +114,17 @@ class TestPlan(unittest.TestCase):
         self.assertNotIn("action", out2[0])
 
 
+    def test_user_branch_with_list_id_does_not_crash(self):
+        """Doppel-Verknüpfungen aus dem Editor haben die ID als Liste; das darf den Sync nicht abbrechen."""
+        e = exp("ch13_single", "binary_sensor.lautsprech", "switch.lautsprecher")
+        out, w, _ = plan_module_automation([], UID, e, {}, "Eingang")
+        out[0]["actions"][0]["choose"].append({"conditions": [{"condition": "trigger", "id": ["generated-Z2Hp"]}], "sequence": []})
+        out[0]["triggers"].append({"trigger": "state", "entity_id": ["event.doppel"], "id": "generated-Z2Hp"})
+        out2, _, conf = plan_module_automation(out, UID, e, w, "Eingang")
+        ids = [b["conditions"][0]["id"] for b in out2[0]["actions"][0]["choose"]]
+        self.assertIn(["generated-Z2Hp"], ids)
+        self.assertEqual(conf, [])
+
+
 if __name__ == "__main__":
     unittest.main()

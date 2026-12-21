@@ -85,7 +85,11 @@ def _branch_id(branch: dict) -> str | None:
     """Auslöser-ID eines Zweigs (aus seiner Bedingung)."""
     for cond in branch.get("conditions", []):
         if cond.get("condition") == "trigger":
-            return cond.get("id")
+            tid = cond.get("id")
+            # Home Assistant speichert Nutzer-Verknüpfungen manchmal als Liste mit einer ID
+            if isinstance(tid, list):
+                return str(tid[0]) if len(tid) == 1 else None
+            return tid
     return None
 
 
