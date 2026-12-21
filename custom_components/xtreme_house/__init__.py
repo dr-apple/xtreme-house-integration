@@ -69,7 +69,8 @@ def _call_for(entity_id: str, action: str) -> tuple[str, str, dict] | None:
     """Dienst für eine Entität und Aktion. Schloss und Ventil haben eigene Dienste."""
     domain = entity_id.split(".", 1)[0]
     if domain == "lock":
-        services = {"on": "unlock", "off": "lock"}
+        # Summer und Tür: Tastendruck entsperrt (Impuls macht die Relais-Firmware)
+        services = {"toggle": "unlock", "on": "unlock", "off": "lock"}
         return ("lock", services[action], {"entity_id": entity_id}) if action in services else None
     if domain == "valve":
         services = {"on": "open_valve", "off": "close_valve"}
