@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import time
-
-from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import Event, HomeAssistant, callback
@@ -12,7 +9,8 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
-from .binding import bindings_for, parse_event, unique_id_for
+from .automations import build_automation, merge_automations
+from .binding import unique_id_for
 from .const import DOMAIN, SOURCE_DISCOVERY
 from .discovery import async_find_modules
 
@@ -90,55 +88,71 @@ def _call_for(entity_id: str, action: str) -> tuple[str, str, dict] | None:
     return ("homeassistant", services[action], {"entity_id": entity_id})
 
 
-async def _handle_event(hass: HomeAssistant, entry: ConfigEntry, payload: str) -> None:
-    """Taster-Ereignis ausführen: alle passenden Verknüpfungen auslösen."""
-    parsed = parse_event(payload)
-    if not parsed:
-        return
-    channel, mode = parsed
-    # Doppelmeldungen desselben Tasters innerhalb von 300 ms verwerfen (sonst zweimal geschaltet)
-    now = time.monotonic()
-    seen = hass.data[DOMAIN].setdefault("seen", {})
-    key = (entry.entry_id, channel, mode)
-    if now - seen.get(key, -10.0) < 0.3:
-        return
-    seen[key] = now
-    for binding in bindings_for(entry.options.get("bindings", []), channel, mode):
-        for target in binding["targets"]:
-            entity_id = _entity_for(hass, target["module"], target["channel"], target["kind"])
-            if not entity_id:
-                continue
-            if binding["action"] == "toggle" and entity_id.split(".", 1)[0] in _EXPLICIT_DOMAINS:
-                # Umschalten nicht über den HA-Zustand, der dem Relais hinterherhinkt:
-                # die Integration merkt sich den zuletzt gesendeten Zustand und sendet den Gegenbefehl.
-                last = hass.data[DOMAIN].setdefault("last", {})
-                current = last.get(entity_id)
-                if current is None:
-                    state = hass.states.get(entity_id)
-                    current = state is not None and state.state == "on"
-                desired = not current
-                last[entity_id] = desired
-                await hass.services.async_call(
-                    "homeassistant", "turn_on" if desired else "turn_off", {"entity_id": entity_id}
-                )
-                continue
-            call = _call_for(entity_id, binding["action"])
-            if call:
-                domain, name, data = call
-                await hass.services.async_call(domain, name, data)
+def _service_for(hass: HomeAssistant, binding: dict) -> list[dict]:
+    """Dienstaufrufe einer Verknüpfung, für die Automation aufbereitet."""
+    actions = []
+    for target in binding["targets"]:
+        entity_id = _entity_for(hass, target["module"], target["channel"], target["kind"])
+        if not entity_id:
+            continue
+        call = _call_for(entity_id, binding["action"])
+        if call:
+            domain, name, data = call
+            actions.append({"service": f"{domain}.{name}", "data": data})
+    return actions
+
+
+def _write_automations(path: str, entry_uid: str, new: list[dict]) -> None:
+    """automations.yaml lesen, eigene Einträge ersetzen und zurückschreiben (im Executor)."""
+    import os
+
+    from homeassistant.util.yaml import dump, load_yaml
+
+    existing: list[dict] = []
+    if os.path.exists(path):
+        loaded = load_yaml(path)
+        if isinstance(loaded, list):
+            existing = loaded
+    merged = merge_automations(existing, entry_uid, new)
+    if merged != existing:
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(dump(merged))
+
+
+async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Die Verknüpfungen des Eingangsmoduls als echte Automationen in Home Assistant schreiben."""
+    entry_uid = entry.unique_id or ""
+    new = []
+    for binding in entry.options.get("bindings", []):
+        actions = _service_for(hass, binding)
+        if not actions:
+            continue
+        label = f"Taster {binding['channel']} ({binding['mode']})"
+        new.append(build_automation(entry_uid, binding["channel"], binding["mode"], actions, label))
+    path = hass.config.path("automations.yaml")
+    await hass.async_add_executor_job(_write_automations, path, entry_uid, new)
+    await hass.services.async_call("automation", "reload", blocking=True)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Modul einrichten. Taster-Module hören auf ihre Ereignisse."""
+    """Modul einrichten. Verknüpfungen werden als Automationen angelegt, sobald Home Assistant läuft."""
     hass.data.setdefault(DOMAIN, {"asked": set()})
 
-    @callback
-    def _on_event(msg) -> None:
-        hass.async_create_task(_handle_event(hass, entry, msg.payload))
+    async def _sync(_event: Event | None = None) -> None:
+        await async_sync_automations(hass, entry)
 
-    unsub = await mqtt.async_subscribe(hass, f"{entry.unique_id}/event", _on_event)
-    entry.async_on_unload(unsub)
+    if hass.is_running:
+        hass.async_create_task(_sync())
+    else:
+        unsub_started = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _sync)
+        entry.async_on_unload(unsub_started)
+    entry.async_on_unload(entry.add_update_listener(_options_changed))
     return True
+
+
+async def _options_changed(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Nach dem Speichern der Zuordnung die Automationen neu schreiben."""
+    await async_sync_automations(hass, entry)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
