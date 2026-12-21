@@ -35,7 +35,7 @@ class TestPlan(unittest.TestCase):
         self.assertEqual(len(out), 1)
         self.assertEqual(out[0]["id"], MID)
         self.assertEqual(out[0]["category"], "cat1")
-        self.assertEqual(out[0]["trigger"][0]["id"], "ch13_single")
+        self.assertEqual(out[0]["triggers"][0]["id"], "ch13_single")
         self.assertEqual(conf, [])
         self.assertEqual(w, written_from(e))
 
@@ -49,9 +49,9 @@ class TestPlan(unittest.TestCase):
     def test_user_edit_is_kept_and_reported(self):
         e = exp("ch13_single", "binary_sensor.lautsprech", "switch.lautsprecher")
         out, w, _ = plan_module_automation([], UID, e, {}, "Eingang")
-        out[0]["action"][0]["choose"][0]["sequence"][0]["data"]["entity_id"] = "switch.anderer"
+        out[0]["actions"][0]["choose"][0]["sequence"][0]["data"]["entity_id"] = "switch.anderer"
         out2, _, conf = plan_module_automation(out, UID, e, w, "Eingang")
-        self.assertEqual(out2[0]["action"][0]["choose"][0]["sequence"][0]["data"]["entity_id"], "switch.anderer")
+        self.assertEqual(out2[0]["actions"][0]["choose"][0]["sequence"][0]["data"]["entity_id"], "switch.anderer")
         self.assertTrue(any("ch13_single" in c for c in conf))
 
     def test_mode_change_replaces_untouched_trigger(self):
@@ -59,17 +59,17 @@ class TestPlan(unittest.TestCase):
         out, w, _ = plan_module_automation([], UID, old, {}, "Eingang")
         new = exp("ch13_single", "event.lautsprech_einzel", "switch.lautsprecher")
         out2, _, conf = plan_module_automation(out, UID, new, w, "Eingang")
-        self.assertEqual(out2[0]["trigger"][0]["entity_id"], "event.lautsprech_einzel")
+        self.assertEqual(out2[0]["triggers"][0]["entity_id"], "event.lautsprech_einzel")
         self.assertEqual(conf, [])
 
     def test_user_added_parts_are_kept(self):
         e = exp("ch13_single", "binary_sensor.lautsprech", "switch.lautsprecher")
         out, w, _ = plan_module_automation([], UID, e, {}, "Eingang")
-        out[0]["trigger"].append({"trigger": "state", "entity_id": ["event.lang"], "id": "generated-x"})
-        out[0]["action"][0]["choose"].append({"conditions": [{"condition": "trigger", "id": "generated-x"}], "sequence": []})
+        out[0]["triggers"].append({"trigger": "state", "entity_id": ["event.lang"], "id": "generated-x"})
+        out[0]["actions"][0]["choose"].append({"conditions": [{"condition": "trigger", "id": "generated-x"}], "sequence": []})
         out2, _, conf = plan_module_automation(out, UID, e, w, "Eingang")
-        self.assertTrue(any(t["id"] == "generated-x" for t in out2[0]["trigger"]))
-        self.assertTrue(any(_bid(b) == "generated-x" for b in out2[0]["action"][0]["choose"]))
+        self.assertTrue(any(t["id"] == "generated-x" for t in out2[0]["triggers"]))
+        self.assertTrue(any(_bid(b) == "generated-x" for b in out2[0]["actions"][0]["choose"]))
         self.assertEqual(conf, [])
 
     def test_removed_binding_removes_untouched_parts(self):
@@ -91,13 +91,27 @@ class TestPlan(unittest.TestCase):
         e = exp("ch13_single", "binary_sensor.lautsprech", "switch.lautsprecher")
         out, w, _ = plan_module_automation([], UID, e, {}, "Eingang")
         stored = dict(out[0])
-        stored["trigger"] = [
+        stored["triggers"] = [
             {"entity_id": ["binary_sensor.lautsprech"], "id": "ch13_single", "trigger": "state"}
         ]
-        stored["action"] = out[0]["action"]
+        stored["actions"] = out[0]["actions"]
         out2, _, conf = plan_module_automation([stored], UID, e, w, "Eingang")
         self.assertEqual(conf, [])
-        self.assertEqual(out2[0]["trigger"][0]["entity_id"], "binary_sensor.lautsprech")
+        self.assertEqual(out2[0]["triggers"][0]["entity_id"], "binary_sensor.lautsprech")
+
+
+    def test_writes_plural_keys_only(self):
+        """Home Assistant lehnt trigger und triggers zusammen ab; geschrieben wird nur triggers/actions."""
+        e = exp("ch13_single", "binary_sensor.lautsprech", "switch.lautsprecher")
+        out, _, _ = plan_module_automation([], UID, e, {}, "Eingang")
+        self.assertIn("triggers", out[0])
+        self.assertIn("actions", out[0])
+        self.assertNotIn("trigger", out[0])
+        self.assertNotIn("action", out[0])
+        stored = {"id": MID, "alias": "x", "mode": "single", "triggers": out[0]["triggers"], "actions": out[0]["actions"]}
+        out2, _, _ = plan_module_automation([stored], UID, e, {}, "Eingang")
+        self.assertNotIn("trigger", out2[0])
+        self.assertNotIn("action", out2[0])
 
 
 if __name__ == "__main__":

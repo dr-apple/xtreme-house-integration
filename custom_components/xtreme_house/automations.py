@@ -147,9 +147,9 @@ def plan_module_automation(
     """
     module_id = module_automation_id(entry_uid)
     cur = next((a for a in existing if a.get("id") == module_id), None)
-    cur_triggers = list((cur or {}).get("trigger", []))
+    cur_triggers = list((cur or {}).get("triggers", (cur or {}).get("trigger", [])))
     cur_choose: list[dict] = []
-    for act in (cur or {}).get("action", []):
+    for act in (cur or {}).get("actions", (cur or {}).get("action", [])):
         cur_choose.extend(act.get("choose", []))
     trig_by_id = {t["id"]: t for t in cur_triggers if "id" in t}
     branch_by_id = {b_id: b for b in cur_choose if (b_id := _branch_id(b))}
@@ -189,7 +189,10 @@ def plan_module_automation(
             result["category"] = category_id
     else:
         result = dict(cur)
-    result["trigger"] = out_triggers
-    result["action"] = [{"choose": out_branches}] if out_branches else []
+    # Home Assistant erlaubt nur eine Schreibweise: triggers/actions (nie trigger/action daneben)
+    result.pop("trigger", None)
+    result.pop("action", None)
+    result["triggers"] = out_triggers
+    result["actions"] = [{"choose": out_branches}] if out_branches else []
     merged = [result if a is cur else a for a in existing] if cur is not None else existing + [result]
     return merged, new_written, conflicts
