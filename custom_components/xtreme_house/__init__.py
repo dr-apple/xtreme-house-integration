@@ -114,11 +114,16 @@ def _service_for(hass: HomeAssistant, binding: dict) -> list[dict]:
     return actions
 
 
-def _trigger_for(hass: HomeAssistant, entry_uid: str, channel: int, mode: str) -> dict | None:
-    """Auslöser eines Eingangs: Single = Sensor des Tasters (aus -> ein), Mehrfach = Ereignis-Entität."""
+def _trigger_for(hass: HomeAssistant, entry_uid: str, channel: int, mode: str, multi: bool) -> dict | None:
+    """Auslöser eines Eingangs.
+
+    Single ohne weitere Modi am Kanal: Sensor des Tasters (aus -> ein), sofort beim Drücken.
+    Hat der Kanal zusätzlich Doppel/Dreifach/Lang, feuert Single erst nach der Pause als
+    Ereignis-Entität, sonst würde ein Doppeldruck zuerst eine Einzelaktion auslösen.
+    """
     registry = er.async_get(hass)
     nn = f"ch{channel:02d}"
-    if mode == "single":
+    if mode == "single" and not multi:
         entity_id = registry.async_get_entity_id("binary_sensor", "mqtt", f"{entry_uid}_{nn}")
         return {"platform": "state", "entity_id": entity_id, "from": "off", "to": "on"} if entity_id else None
     entity_id = registry.async_get_entity_id("event", "mqtt", f"{entry_uid}_{nn}_{mode}")
@@ -145,9 +150,13 @@ def _write_automations(path: str, entry_uid: str, new: list[dict]) -> None:
 async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Die Verknüpfungen des Eingangsmoduls als eine Automation in Home Assistant schreiben."""
     entry_uid = entry.unique_id or ""
+    bindings = entry.options.get("bindings", [])
+    multi_channels = {b["channel"] for b in bindings if b["mode"] != "single"}
     branches = []
-    for binding in entry.options.get("bindings", []):
-        trigger = _trigger_for(hass, entry_uid, binding["channel"], binding["mode"])
+    for binding in bindings:
+        trigger = _trigger_for(
+            hass, entry_uid, binding["channel"], binding["mode"], binding["channel"] in multi_channels
+        )
         actions = _service_for(hass, binding)
         if trigger and actions:
             branches.append(
