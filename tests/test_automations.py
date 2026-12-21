@@ -51,6 +51,26 @@ class TestAutomations(unittest.TestCase):
         self.assertEqual(len(choose), 1)
         self.assertEqual([s["action"] for s in choose[0]["sequence"]], ["switch.toggle", "light.toggle"])
 
+
+    def test_aliases_and_category(self):
+        a = build_module_automation(
+            "xh16io",
+            [
+                {
+                    "trigger_id": "ch13_single",
+                    "trigger": {"platform": "state", "entity_id": "binary_sensor.lautsprech", "from": "off", "to": "on"},
+                    "trigger_alias": "Lautsprecher",
+                    "action_alias": "Lautsprecher umschalten",
+                    "actions": [{"service": "switch.toggle", "data": {"entity_id": "switch.lautsprecher"}}],
+                }
+            ],
+            "Labor",
+            category_id="cat-1",
+        )
+        self.assertEqual(a["trigger"][0]["alias"], "Lautsprecher")
+        self.assertEqual(a["action"][0]["choose"][0]["alias"], "Lautsprecher umschalten")
+        self.assertEqual(a["category"], "cat-1")
+
     def test_no_mqtt_trigger(self):
         a = build_module_automation("xh16io", [], "Labor")
         self.assertTrue(all(t.get("platform") != "mqtt" for t in a["trigger"]))

@@ -147,6 +147,41 @@ def _write_automations(path: str, entry_uid: str, new: list[dict]) -> None:
             handle.write(dump(merged))
 
 
+# Wörter für die Aktions-Aliase, z. B. "Lautsprecher umschalten"
+_VERBS = {
+    "toggle": "umschalten",
+    "on": "einschalten",
+    "off": "ausschalten",
+    "open": "öffnen",
+    "close": "schliessen",
+    "stop": "stoppen",
+}
+AUTOMATION_CATEGORY = "xtreme house"
+
+
+def _device_name(hass: HomeAssistant, entity_id: str) -> str | None:
+    """Gerätename einer Entität (Anzeigename, falls der Nutzer ihn geändert hat)."""
+    entry = er.async_get(hass).async_get(entity_id)
+    if not entry or not entry.device_id:
+        return None
+    device = dr.async_get(hass).async_get(entry.device_id)
+    if not device:
+        return None
+    return device.name_by_user or device.name
+
+
+async def _ensure_category(hass: HomeAssistant) -> str | None:
+    """Kategorie "xtreme house" für Automationen suchen und bei Bedarf anlegen."""
+    from homeassistant.helpers import category_registry as cr
+
+    registry = cr.async_get(hass)
+    for category in registry.async_list_categories("automation"):
+        if category.name == AUTOMATION_CATEGORY:
+            return category.category_id
+    created = registry.async_create("automation", AUTOMATION_CATEGORY)
+    return created.category_id
+
+
 async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Die Verknüpfungen des Eingangsmoduls als eine Automation in Home Assistant schreiben."""
     entry_uid = entry.unique_id or ""
@@ -159,14 +194,21 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry) -> Non
         )
         actions = _service_for(hass, binding)
         if trigger and actions:
+            target = actions[0]["data"]["entity_id"]
+            verb = _VERBS.get(binding["action"], binding["action"])
             branches.append(
                 {
                     "trigger_id": f"ch{binding['channel']:02d}_{binding['mode']}",
                     "trigger": trigger,
+                    "trigger_alias": _device_name(hass, trigger["entity_id"]),
+                    "action_alias": f"{_device_name(hass, target) or target} {verb}",
                     "actions": actions,
                 }
             )
-    new = [build_module_automation(entry_uid, branches, entry.title or entry_uid)] if branches else []
+    category_id = await _ensure_category(hass) if branches else None
+    new = (
+        [build_module_automation(entry_uid, branches, entry.title or entry_uid, category_id)] if branches else []
+    )
     path = hass.config.path("automations.yaml")
     await hass.async_add_executor_job(_write_automations, path, entry_uid, new)
     await hass.services.async_call("automation", "reload", blocking=True)
