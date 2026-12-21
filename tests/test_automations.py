@@ -7,25 +7,53 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components"
 from automations import build_module_automation, merge_automations, module_automation_id  # noqa: E402
 
 
+def _single(channel: int, entity: str, actions: list[dict]) -> dict:
+    return {
+        "trigger_id": f"ch{channel:02d}_single",
+        "trigger": {"platform": "state", "entity_id": entity, "from": "off", "to": "on"},
+        "actions": actions,
+    }
+
+
 class TestAutomations(unittest.TestCase):
     def test_id_is_per_module(self):
         self.assertEqual(module_automation_id("xh16io"), "xtreme_house_xh16io_alle_kanaele")
 
-    def test_one_branch_per_binding(self):
+    def test_one_branch_per_trigger_with_domain_service(self):
         a = build_module_automation(
             "xh16io",
             [
-                {"channel": 13, "mode": "single", "actions": [{"service": "homeassistant.toggle", "data": {"entity_id": "switch.x"}}]},
-                {"channel": 2, "mode": "single", "actions": [{"service": "lock.unlock", "data": {"entity_id": "lock.y"}}]},
+                _single(13, "binary_sensor.lautsprech", [{"service": "switch.toggle", "data": {"entity_id": "switch.lautsprecher"}}]),
+                _single(2, "binary_sensor.rollladen", [{"service": "cover.close_cover", "data": {"entity_id": "cover.rollladen"}}]),
             ],
             "Labor 16-Kanal Eingang",
         )
-        self.assertEqual(a["trigger"][0]["topic"], "xh16io/event")
+        self.assertEqual(len(a["trigger"]), 2)
+        self.assertEqual(a["trigger"][0]["entity_id"], "binary_sensor.lautsprech")
+        self.assertEqual(a["trigger"][0]["id"], "ch13_single")
         choose = a["action"][0]["choose"]
         self.assertEqual(len(choose), 2)
-        self.assertIn("trigger.payload_json.ch == 13", choose[0]["conditions"][0]["value_template"])
-        self.assertIn("'single' }}", choose[0]["conditions"][0]["value_template"])
-        self.assertEqual(choose[1]["sequence"][0]["service"], "lock.unlock")
+        self.assertEqual(choose[0]["conditions"], [{"condition": "trigger", "id": "ch13_single"}])
+        self.assertEqual(choose[0]["sequence"][0]["action"], "switch.toggle")
+        self.assertEqual(choose[1]["sequence"][0]["action"], "cover.close_cover")
+
+    def test_actions_of_same_trigger_share_one_branch(self):
+        a = build_module_automation(
+            "xh16io",
+            [
+                _single(13, "binary_sensor.lautsprech", [{"service": "switch.toggle", "data": {"entity_id": "switch.a"}}]),
+                _single(13, "binary_sensor.lautsprech", [{"service": "light.toggle", "data": {"entity_id": "light.b"}}]),
+            ],
+            "Labor",
+        )
+        self.assertEqual(len(a["trigger"]), 1)
+        choose = a["action"][0]["choose"]
+        self.assertEqual(len(choose), 1)
+        self.assertEqual([s["action"] for s in choose[0]["sequence"]], ["switch.toggle", "light.toggle"])
+
+    def test_no_mqtt_trigger(self):
+        a = build_module_automation("xh16io", [], "Labor")
+        self.assertTrue(all(t.get("platform") != "mqtt" for t in a["trigger"]))
 
     def test_merge_keeps_foreign_and_replaces_owned(self):
         existing = [

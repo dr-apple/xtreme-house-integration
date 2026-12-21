@@ -17,32 +17,35 @@ def module_automation_id(entry_uid: str) -> str:
 
 
 def build_module_automation(entry_uid: str, branches: list[dict], label: str) -> dict:
-    """Eine Automation für ein Eingangsmodul: ein Zweig je Verknüpfung.
+    """Eine Automation für ein Eingangsmodul.
 
-    branches: [{"channel": 13, "mode": "single", "actions": [{"service": ..., "data": ...}]}, ...]
+    Auslöser ist die Entität jedes genutzten Eingangs (kein MQTT-Topic). Je Auslöser-ID ein Zweig;
+    mehrere Verknüpfungen am selben Eingang landen im selben Zweig.
+
+    branches: [{"trigger_id": "ch13_single", "trigger": {"platform": "state", "entity_id": "...", ...},
+                "actions": [{"service": "switch.toggle", "data": {"entity_id": "..."}}]}, ...]
     """
-    choose = []
+    triggers: dict[str, dict] = {}
+    actions: dict[str, list[dict]] = {}
     for branch in branches:
-        choose.append(
-            {
-                "conditions": [
-                    {
-                        "condition": "template",
-                        "value_template": "{{ trigger.payload_json.ch == "
-                        f"{branch['channel']} and trigger.payload_json.event_type == '{branch['mode']}' }}}}",
-                    }
-                ],
-                "sequence": [{"service": a["service"], "data": a["data"]} for a in branch["actions"]],
-            }
-        )
+        tid = branch["trigger_id"]
+        triggers.setdefault(tid, {**branch["trigger"], "id": tid})
+        actions.setdefault(tid, []).extend(branch["actions"])
+    choose = [
+        {
+            "conditions": [{"condition": "trigger", "id": tid}],
+            "sequence": [{"action": a["service"], "data": a["data"]} for a in actions[tid]],
+        }
+        for tid in triggers
+    ]
     return {
         "id": module_automation_id(entry_uid),
         "alias": f"xtreme house: {label}",
         "description": "Von der Integration xtreme house angelegt. Beim Speichern der Zuordnung "
         "in der Integration wird sie neu geschrieben.",
         "mode": "single",
-        "trigger": [{"platform": "mqtt", "topic": f"{entry_uid}/event"}],
-        "action": [{"choose": choose}],
+        "trigger": list(triggers.values()),
+        "action": [{"choose": choose}] if choose else [],
     }
 
 

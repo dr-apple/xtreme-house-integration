@@ -65,27 +65,31 @@ def _entity_for(hass: HomeAssistant, module: str, channel: int, kind: str) -> st
     return None
 
 
-# Schalter-Arten, bei denen "umschalten" als expliziter Ein/Aus-Befehl gesendet wird
-_EXPLICIT_DOMAINS = ("switch", "light", "fan", "siren")
+# Dienst je Domäne und Aktion. Jede Domäne bekommt ihren eigenen Dienst, z. B. light.toggle.
+_SERVICES_BY_DOMAIN: dict[str, dict[str, str]] = {
+    "switch": {"toggle": "toggle", "on": "turn_on", "off": "turn_off"},
+    "light": {"toggle": "toggle", "on": "turn_on", "off": "turn_off"},
+    "fan": {"toggle": "toggle", "on": "turn_on", "off": "turn_off"},
+    "siren": {"toggle": "toggle", "on": "turn_on", "off": "turn_off"},
+    # Summer und Tür: Tastendruck entsperrt (Impuls macht die Relais-Firmware)
+    "lock": {"toggle": "unlock", "on": "unlock", "off": "lock"},
+    "valve": {"on": "open_valve", "off": "close_valve"},
+    "cover": {"toggle": "toggle", "open": "open_cover", "close": "close_cover", "stop": "stop_cover"},
+}
+# Fallback für Domänen ohne eigene Dienstliste
+_FALLBACK_SERVICES = {"toggle": "toggle", "on": "turn_on", "off": "turn_off"}
 
 
 def _call_for(entity_id: str, action: str) -> tuple[str, str, dict] | None:
-    """Dienst für eine Entität und Aktion. Schloss und Ventil haben eigene Dienste."""
+    """Dienst der Domäne der Entität für eine Aktion."""
     domain = entity_id.split(".", 1)[0]
-    if domain == "lock":
-        # Summer und Tür: Tastendruck entsperrt (Impuls macht die Relais-Firmware)
-        services = {"toggle": "unlock", "on": "unlock", "off": "lock"}
-        return ("lock", services[action], {"entity_id": entity_id}) if action in services else None
-    if domain == "valve":
-        services = {"on": "open_valve", "off": "close_valve"}
-        return ("valve", services[action], {"entity_id": entity_id}) if action in services else None
-    if domain == "cover":
-        services = {"toggle": "toggle", "open": "open_cover", "close": "close_cover", "stop": "stop_cover"}
-        return ("cover", services[action], {"entity_id": entity_id}) if action in services else None
-    services = {"toggle": "toggle", "on": "turn_on", "off": "turn_off"}
+    if domain in _SERVICES_BY_DOMAIN:
+        services = _SERVICES_BY_DOMAIN[domain]
+    else:
+        domain, services = "homeassistant", _FALLBACK_SERVICES
     if action not in services:
         return None
-    return ("homeassistant", services[action], {"entity_id": entity_id})
+    return (domain, services[action], {"entity_id": entity_id})
 
 
 def _service_for(hass: HomeAssistant, binding: dict) -> list[dict]:
@@ -100,6 +104,17 @@ def _service_for(hass: HomeAssistant, binding: dict) -> list[dict]:
             domain, name, data = call
             actions.append({"service": f"{domain}.{name}", "data": data})
     return actions
+
+
+def _trigger_for(hass: HomeAssistant, entry_uid: str, channel: int, mode: str) -> dict | None:
+    """Auslöser eines Eingangs: Single = Sensor des Tasters (aus -> ein), Mehrfach = Ereignis-Entität."""
+    registry = er.async_get(hass)
+    nn = f"ch{channel:02d}"
+    if mode == "single":
+        entity_id = registry.async_get_entity_id("binary_sensor", "mqtt", f"{entry_uid}_{nn}")
+        return {"platform": "state", "entity_id": entity_id, "from": "off", "to": "on"} if entity_id else None
+    entity_id = registry.async_get_entity_id("event", "mqtt", f"{entry_uid}_{nn}_{mode}")
+    return {"platform": "state", "entity_id": entity_id} if entity_id else None
 
 
 def _write_automations(path: str, entry_uid: str, new: list[dict]) -> None:
@@ -124,9 +139,16 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry) -> Non
     entry_uid = entry.unique_id or ""
     branches = []
     for binding in entry.options.get("bindings", []):
+        trigger = _trigger_for(hass, entry_uid, binding["channel"], binding["mode"])
         actions = _service_for(hass, binding)
-        if actions:
-            branches.append({"channel": binding["channel"], "mode": binding["mode"], "actions": actions})
+        if trigger and actions:
+            branches.append(
+                {
+                    "trigger_id": f"ch{binding['channel']:02d}_{binding['mode']}",
+                    "trigger": trigger,
+                    "actions": actions,
+                }
+            )
     new = [build_module_automation(entry_uid, branches, entry.title or entry_uid)] if branches else []
     path = hass.config.path("automations.yaml")
     await hass.async_add_executor_job(_write_automations, path, entry_uid, new)
