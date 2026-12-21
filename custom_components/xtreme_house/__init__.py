@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
@@ -32,6 +32,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, _devices_changed)
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _started)
+
+    async def _sync_service(_call: ServiceCall) -> None:
+        """Automationen nur auf ausdrücklichen Aufruf neu schreiben (überschreibt Änderungen!)."""
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            if entry.unique_id:
+                await async_sync_automations(hass, entry)
+
+    hass.services.async_register(DOMAIN, "sync_automations", _sync_service)
     return True
 
 
@@ -156,24 +164,13 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry) -> Non
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Modul einrichten. Verknüpfungen werden als Automationen angelegt, sobald Home Assistant läuft."""
+    """Modul einrichten. Automationen werden NICHT automatisch geschrieben.
+
+    Schreiben nur über den Dienst xtreme_house.sync_automations, damit eigene Änderungen
+    an den Automationen beim Start oder Speichern nie überschrieben werden.
+    """
     hass.data.setdefault(DOMAIN, {"asked": set()})
-
-    async def _sync(_event: Event | None = None) -> None:
-        await async_sync_automations(hass, entry)
-
-    if hass.is_running:
-        hass.async_create_task(_sync())
-    else:
-        unsub_started = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _sync)
-        entry.async_on_unload(unsub_started)
-    entry.async_on_unload(entry.add_update_listener(_options_changed))
     return True
-
-
-async def _options_changed(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Nach dem Speichern der Zuordnung die Automationen neu schreiben."""
-    await async_sync_automations(hass, entry)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

@@ -1,0 +1,5 @@
+sync_automations:
+  name: Automationen neu schreiben
+  description: >-
+    Schreibt die Automation des Eingangsmoduls aus der Zuordnung neu. Dabei werden manuelle
+    Änderungen an dieser Automation überschrieben. Nur ausführen, wenn das gewollt ist.

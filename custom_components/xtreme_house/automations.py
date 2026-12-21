@@ -41,8 +41,8 @@ def build_module_automation(entry_uid: str, branches: list[dict], label: str) ->
     return {
         "id": module_automation_id(entry_uid),
         "alias": f"xtreme house: {label}",
-        "description": "Von der Integration xtreme house angelegt. Beim Speichern der Zuordnung "
-        "in der Integration wird sie neu geschrieben.",
+        "description": "Von der Integration xtreme house angelegt. Wird nur über den Dienst "
+        "xtreme_house.sync_automations neu geschrieben.",
         "mode": "single",
         "trigger": list(triggers.values()),
         "action": [{"choose": choose}] if choose else [],
