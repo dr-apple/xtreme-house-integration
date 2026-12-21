@@ -89,7 +89,23 @@ def _branch_id(branch: dict) -> str | None:
     return None
 
 
-def _decide(current, written_fp, expected, label: str, tid: str, conflicts: list[str]):
+def normalize_trigger(trigger: dict | None) -> dict | None:
+    """Auslöser in die Form bringen, die Home Assistant speichert (trigger/platform, Entität als Liste)."""
+    if trigger is None:
+        return None
+    entity = trigger.get("entity_id")
+    out = {
+        "id": trigger.get("id"),
+        "alias": trigger.get("alias"),
+        "kind": trigger.get("trigger", trigger.get("platform")),
+        "from": trigger.get("from"),
+        "to": trigger.get("to"),
+        "entity_id": None if entity is None else sorted([entity] if isinstance(entity, str) else list(entity)),
+    }
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def _decide(current, written_fp, expected, label: str, tid: str, conflicts: list[str], norm=lambda x: x):
     """Was mit einem einzelnen Teil (Auslöser oder Zweig) geschehen soll.
 
     Returns (Ergebnis-Objekt oder None, neuer Fingerabdruck oder None).
@@ -98,19 +114,19 @@ def _decide(current, written_fp, expected, label: str, tid: str, conflicts: list
         # Nicht vorhanden: anlegen, nur wenn wir es noch nie geschrieben haben
         if expected is None or written_fp is not None:
             return None, None
-        return copy.deepcopy(expected), fingerprint(expected)
+        return copy.deepcopy(expected), fingerprint(norm(expected))
     if written_fp is None:
         # Nicht von uns geschrieben: unberührt lassen
-        if expected is not None and fingerprint(expected) != fingerprint(current):
+        if expected is not None and fingerprint(norm(expected)) != fingerprint(norm(current)):
             conflicts.append(f"{tid}: {label} wurde von dir angelegt und bleibt unverändert.")
         return current, None
-    if fingerprint(current) == written_fp:
+    if fingerprint(norm(current)) == written_fp:
         # Unverändert seit dem letzten Schreiben: durch den neuen Stand ersetzen (oder entfernen)
         if expected is None:
             return None, None
-        return copy.deepcopy(expected), fingerprint(expected)
+        return copy.deepcopy(expected), fingerprint(norm(expected))
     # Von dir geändert: deine Version behalten
-    if expected is not None and fingerprint(expected) != fingerprint(current):
+    if expected is not None and fingerprint(norm(expected)) != fingerprint(norm(current)):
         conflicts.append(f"{tid}: {label} wurde von dir geändert und bleibt unverändert.")
     return current, written_fp
 
@@ -150,7 +166,7 @@ def plan_module_automation(
     for tid in ids:
         exp_t, exp_b = expected.get(tid, (None, None))
         w = written.get(tid, {})
-        t, t_fp = _decide(trig_by_id.get(tid), w.get("t"), exp_t, "Auslöser", tid, conflicts)
+        t, t_fp = _decide(trig_by_id.get(tid), w.get("t"), exp_t, "Auslöser", tid, conflicts, normalize_trigger)
         b, b_fp = _decide(branch_by_id.get(tid), w.get("b"), exp_b, "Aktion", tid, conflicts)
         if t is not None:
             out_triggers.append(t)

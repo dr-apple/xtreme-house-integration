@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "xtreme_house"))
 
-from automations import fingerprint, module_automation_id, plan_module_automation  # noqa: E402
+from automations import fingerprint, module_automation_id, normalize_trigger, plan_module_automation  # noqa: E402
 
 UID = "xh16io"
 MID = module_automation_id(UID)
@@ -21,7 +21,7 @@ def exp(tid, entity, service_entity):
 
 
 def written_from(expected):
-    return {tid: {"t": fingerprint(t), "b": fingerprint(b)} for tid, (t, b) in expected.items()}
+    return {tid: {"t": fingerprint(normalize_trigger(t)), "b": fingerprint(b)} for tid, (t, b) in expected.items()}
 
 
 def _bid(branch):
@@ -84,6 +84,20 @@ class TestPlan(unittest.TestCase):
         _, w, _ = plan_module_automation([], UID, e, {}, "Eingang")
         out2, _, _ = plan_module_automation([], UID, e, w, "Eingang")
         self.assertEqual(out2, [])
+
+
+    def test_stored_home_assistant_form_is_not_a_user_edit(self):
+        """Home Assistant speichert trigger: state und entity_id als Liste; das ist keine Änderung."""
+        e = exp("ch13_single", "binary_sensor.lautsprech", "switch.lautsprecher")
+        out, w, _ = plan_module_automation([], UID, e, {}, "Eingang")
+        stored = dict(out[0])
+        stored["trigger"] = [
+            {"entity_id": ["binary_sensor.lautsprech"], "id": "ch13_single", "trigger": "state"}
+        ]
+        stored["action"] = out[0]["action"]
+        out2, _, conf = plan_module_automation([stored], UID, e, w, "Eingang")
+        self.assertEqual(conf, [])
+        self.assertEqual(out2[0]["trigger"][0]["entity_id"], "binary_sensor.lautsprech")
 
 
 if __name__ == "__main__":
