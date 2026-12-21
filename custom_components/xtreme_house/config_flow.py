@@ -12,7 +12,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
-from .binding import ACTIONS, MODES, make_binding
+from .binding import ACTIONS, MODES, action_for, make_binding
 from .const import DOMAIN
 from .discovery import async_find_modules
 from .grouping import suggest_targets
@@ -161,7 +161,10 @@ class XtremeHouseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 value = user_input.get(f"c{channel.number}", NONE)
                 if value == NONE:
                     continue
-                bindings.append(make_binding(channel.number, "single", "toggle", [_parse_target(value)]))
+                target = _parse_target(value)
+                bindings.append(
+                    make_binding(channel.number, "single", action_for(channel.number, target["kind"]), [target])
+                )
             return self.async_create_entry(
                 title=self._name,
                 data={"key": self._key},
@@ -218,7 +221,7 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
             return self.async_abort(reason="no_channels")
         scope = [m for m in async_find_modules(self.hass) if m.key != own.key]
         bindings = self._bindings()
-        is_simple = lambda b: b["mode"] == "single" and b["action"] == "toggle" and len(b["targets"]) == 1
+        is_simple = lambda b: b["mode"] == "single" and b["action"] in ("toggle", "open", "close") and len(b["targets"]) == 1
         own_numbers = {c.number for c in own.channels}
 
         if user_input is not None:
@@ -227,7 +230,10 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
             for channel in own.channels:
                 value = user_input.get(f"c{channel.number}", NONE)
                 if value != NONE:
-                    new.append(make_binding(channel.number, "single", "toggle", [_parse_target(value)]))
+                    target = _parse_target(value)
+                    new.append(
+                        make_binding(channel.number, "single", action_for(channel.number, target["kind"]), [target])
+                    )
             return self.async_create_entry(title="", data={**self.config_entry.options, "bindings": kept + new})
 
         current = {

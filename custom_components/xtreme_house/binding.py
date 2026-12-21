@@ -37,6 +37,17 @@ def make_binding(channel: int, mode: str, action: str, targets: list[dict]) -> d
     return {"channel": channel, "mode": mode, "action": action, "targets": targets}
 
 
+def action_for(channel: int, kind: str) -> str:
+    """Aktion für einen Eingangskanal und Zielart.
+
+    Rollladen/Tor (rl): ungerade Kanäle = Auf (öffnen), gerade = Zu (schließen).
+    Schalter (ch): umschalten.
+    """
+    if kind == "rl":
+        return "open" if channel % 2 else "close"
+    return "toggle"
+
+
 def bindings_for(bindings: list[dict], channel: int, mode: str) -> list[dict]:
     """Alle Verknüpfungen für Kanal und Modus."""
     return [b for b in bindings if b["channel"] == channel and b["mode"] == mode]
