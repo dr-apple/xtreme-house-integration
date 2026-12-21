@@ -24,6 +24,12 @@ The integration finds both modules through MQTT discovery, lets you link every b
 - **One automation per input module** with aliases ("Lautsprecher umschalten", "Rollladen 1 öffnen") and the category *xtreme house*.
 - **Your changes are kept:** The integration only updates parts it wrote itself. Anything you changed in the automation stays as it is, and you get a notification when a change would have been overwritten.
 
+## Screenshots
+
+![Integration page in Home Assistant](docs/images/screenshot-integration.jpg)
+
+![Automation created by the integration](docs/images/screenshot-automation.jpg)
+
 ## Requirements
 
 - Home Assistant 2024.1 or newer

@@ -24,6 +24,12 @@ Die Integration findet beide Module über MQTT-Discovery, verknüpft jeden Taste
 - **Eine Automation pro Eingangsmodul** mit sprechenden Namen („Lautsprecher umschalten“, „Rollladen 1 öffnen“) und der Kategorie *xtreme house*.
 - **Deine Änderungen bleiben:** Die Integration aktualisiert nur Teile, die sie selbst geschrieben hat. Alles, was du an der Automation geändert hast, bleibt erhalten, und du bekommst eine Meldung, wenn eine Änderung überschrieben worden wäre.
 
+## Screenshots
+
+![Integrationsseite in Home Assistant](docs/images/screenshot-integration.jpg)
+
+![Von der Integration angelegte Automation](docs/images/screenshot-automation.jpg)
+
 ## Voraussetzungen
 
 - Home Assistant 2024.1 oder neuer
