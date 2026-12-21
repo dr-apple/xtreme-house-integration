@@ -9,7 +9,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
-from .automations import build_automation, merge_automations
+from .automations import build_module_automation, merge_automations
 from .binding import unique_id_for
 from .const import DOMAIN, SOURCE_DISCOVERY
 from .discovery import async_find_modules
@@ -120,15 +120,14 @@ def _write_automations(path: str, entry_uid: str, new: list[dict]) -> None:
 
 
 async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Die Verknüpfungen des Eingangsmoduls als echte Automationen in Home Assistant schreiben."""
+    """Die Verknüpfungen des Eingangsmoduls als eine Automation in Home Assistant schreiben."""
     entry_uid = entry.unique_id or ""
-    new = []
+    branches = []
     for binding in entry.options.get("bindings", []):
         actions = _service_for(hass, binding)
-        if not actions:
-            continue
-        label = f"Taster {binding['channel']} ({binding['mode']})"
-        new.append(build_automation(entry_uid, binding["channel"], binding["mode"], actions, label))
+        if actions:
+            branches.append({"channel": binding["channel"], "mode": binding["mode"], "actions": actions})
+    new = [build_module_automation(entry_uid, branches, entry.title or entry_uid)] if branches else []
     path = hass.config.path("automations.yaml")
     await hass.async_add_executor_job(_write_automations, path, entry_uid, new)
     await hass.services.async_call("automation", "reload", blocking=True)

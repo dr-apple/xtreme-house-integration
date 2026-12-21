@@ -11,37 +11,38 @@ def owned_prefix(entry_uid: str) -> str:
     return f"{AUTO_PREFIX}{entry_uid}_"
 
 
-def automation_id(entry_uid: str, channel: int, mode: str) -> str:
-    """Feste ID je Eingangskanal und Modus, damit Änderungen wiedergefunden werden."""
-    return f"{owned_prefix(entry_uid)}ch{channel:02d}_{mode}"
+def module_automation_id(entry_uid: str) -> str:
+    """Eine Automation je Eingangsmodul, für alle Kanäle."""
+    return f"{owned_prefix(entry_uid)}alle_kanaele"
 
 
-def build_automation(
-    entry_uid: str,
-    channel: int,
-    mode: str,
-    actions: list[dict],
-    label: str,
-) -> dict:
-    """Eine Automation: Taster-Ereignis -> Dienstaufrufe.
+def build_module_automation(entry_uid: str, branches: list[dict], label: str) -> dict:
+    """Eine Automation für ein Eingangsmodul: ein Zweig je Verknüpfung.
 
-    actions: [{"service": "homeassistant.toggle", "data": {"entity_id": "switch.x"}}, ...]
+    branches: [{"channel": 13, "mode": "single", "actions": [{"service": ..., "data": ...}]}, ...]
     """
+    choose = []
+    for branch in branches:
+        choose.append(
+            {
+                "conditions": [
+                    {
+                        "condition": "template",
+                        "value_template": "{{ trigger.payload_json.ch == "
+                        f"{branch['channel']} and trigger.payload_json.event_type == '{branch['mode']}' }}}}",
+                    }
+                ],
+                "sequence": [{"service": a["service"], "data": a["data"]} for a in branch["actions"]],
+            }
+        )
     return {
-        "id": automation_id(entry_uid, channel, mode),
+        "id": module_automation_id(entry_uid),
         "alias": f"xtreme house: {label}",
         "description": "Von der Integration xtreme house angelegt. Beim Speichern der Zuordnung "
         "in der Integration wird sie neu geschrieben.",
         "mode": "single",
         "trigger": [{"platform": "mqtt", "topic": f"{entry_uid}/event"}],
-        "condition": [
-            {
-                "condition": "template",
-                "value_template": "{{ trigger.payload_json.ch == "
-                f"{channel} and trigger.payload_json.event_type == '{mode}' }}}}",
-            }
-        ],
-        "action": [{"service": a["service"], "data": a["data"]} for a in actions],
+        "action": [{"choose": choose}],
     }
 
 
