@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 380" width="1000" height="380">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#4cc9f0"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="380" fill="#0b1220"/>
+  <g font-family="-apple-system, Helvetica, Arial, sans-serif" text-anchor="middle">
+    <!-- Boxen -->
+    <g fill="#132240" stroke="#2a7fff" stroke-width="2">
+      <rect x="30" y="110" width="180" height="110" rx="14"/>
+      <rect x="280" y="110" width="180" height="110" rx="14"/>
+      <rect x="530" y="110" width="180" height="110" rx="14"/>
+      <rect x="780" y="110" width="190" height="110" rx="14"/>
+      <rect x="780" y="270" width="190" height="80" rx="14" fill="#0f2a22" stroke="#3ddc97"/>
+    </g>
+    <g fill="#ffffff" font-size="20" font-weight="700">
+      <text x="120" y="155">Wall button</text>
+      <text x="370" y="155">Input module</text>
+      <text x="620" y="155">Home Assistant</text>
+      <text x="875" y="155">Relay module</text>
+    </g>
+    <g fill="#9fb3d1" font-size="16">
+      <text x="120" y="182">press: single,</text>
+      <text x="120" y="202">double, triple, long</text>
+      <text x="370" y="182">16 channels</text>
+      <text x="370" y="202">MCP23017 · MQTT</text>
+      <text x="620" y="182">automation</text>
+      <text x="620" y="202">one per input module</text>
+      <text x="875" y="182">16 channels</text>
+      <text x="875" y="202">switch / shutter</text>
+    </g>
+    <text x="875" y="304" fill="#3ddc97" font-size="16" font-weight="700">Light · shutter</text>
+    <text x="875" y="328" fill="#3ddc97" font-size="16" font-weight="700">gate · siren</text>
+    <!-- Pfeile -->
+    <g stroke="#4cc9f0" stroke-width="3" fill="none" marker-end="url(#arrow)">
+      <line x1="212" y1="165" x2="276" y2="165"/>
+      <line x1="462" y1="165" x2="526" y2="165"/>
+      <line x1="712" y1="165" x2="776" y2="165"/>
+      <line x1="875" y1="222" x2="875" y2="266"/>
+    </g>
+    <g fill="#4cc9f0" font-size="15" text-anchor="middle">
+      <text x="244" y="96">contact</text>
+      <text x="494" y="96">MQTT event</text>
+      <text x="744" y="96">service call</text>
+      <text x="930" y="248" text-anchor="start">output</text>
+    </g>
+    <!-- Hinweis Sync -->
+    <rect x="30" y="270" width="680" height="80" rx="14" fill="#132240" stroke="#2a7fff" stroke-dasharray="6 6"/>
+    <text x="370" y="305" fill="#ffffff" font-size="18" font-weight="700">xtreme_house.sync_automations</text>
+    <text x="370" y="332" fill="#9fb3d1" font-size="15">writes only the parts the integration owns · your changes stay</text>
+    <line x1="620" y1="270" x2="620" y2="220" stroke="#2a7fff" stroke-dasharray="6 6" stroke-width="2" marker-end="url(#arrow)"/>
+  </g>
+</svg>

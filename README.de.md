@@ -4,12 +4,16 @@
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
 
+![xtreme house Integration](docs/images/banner.svg)
+
 Home-Assistant-Integration für die **xtreme house**-Module:
 
 - **16-Kanal-Eingangsmodul** (16 Taster / Wandschalter, Firmware `xh16io`)
 - **16-Kanal-Relaismodul** (16 Relais für Licht, Rollläden, Tore, Sirenen usw., Firmware `relais16`)
 
 Die Integration findet beide Module über MQTT-Discovery, verknüpft jeden Taster mit einem oder mehreren Ausgängen und schreibt pro Eingangsmodul eine Automation, die Home Assistant ausführt.
+
+![So funktioniert es](docs/images/how-it-works.de.svg)
 
 ## Funktionen
 

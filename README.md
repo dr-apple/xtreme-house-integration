@@ -4,12 +4,16 @@
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
 
+![xtreme house integration](docs/images/banner.svg)
+
 Home Assistant integration for the **xtreme house** modules:
 
 - **16-channel input module** (16 wall switches / buttons, firmware `xh16io`)
 - **16-channel relay module** (16 relays for lights, roller shutters, gates, sirens, ... firmware `relais16`)
 
 The integration finds both modules through MQTT discovery, lets you link every button to one or more outputs, and writes one automation per input module that Home Assistant runs.
+
+![How it works](docs/images/how-it-works.svg)
 
 ## Features
 
