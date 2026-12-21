@@ -1,11 +1,15 @@
 {
   "domain": "xtreme_house",
   "name": "xtreme house",
-  "codeowners": ["@dr-apple"],
+  "codeowners": [
+    "@dr-apple"
+  ],
   "config_flow": true,
-  "dependencies": ["mqtt"],
+  "dependencies": [
+    "mqtt"
+  ],
   "documentation": "https://github.com/dr-apple/xtreme-house-integration",
   "issue_tracker": "https://github.com/dr-apple/xtreme-house-integration/issues",
   "iot_class": "local_push",
-  "version": "0.1.5"
+  "version": "0.1.6"
 }

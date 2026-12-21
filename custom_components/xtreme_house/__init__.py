@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
@@ -94,6 +96,13 @@ async def _handle_event(hass: HomeAssistant, entry: ConfigEntry, payload: str) -
     if not parsed:
         return
     channel, mode = parsed
+    # Doppelmeldungen desselben Tasters innerhalb von 300 ms verwerfen (sonst zweimal geschaltet)
+    now = time.monotonic()
+    seen = hass.data[DOMAIN].setdefault("seen", {})
+    key = (entry.entry_id, channel, mode)
+    if now - seen.get(key, -10.0) < 0.3:
+        return
+    seen[key] = now
     for binding in bindings_for(entry.options.get("bindings", []), channel, mode):
         for target in binding["targets"]:
             entity_id = _entity_for(hass, target["module"], target["channel"], target["kind"])
