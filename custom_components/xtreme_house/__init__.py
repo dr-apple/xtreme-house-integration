@@ -11,7 +11,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
-from .automations import build_module_automation, merge_automations
+from .automations import plan_module_automation
 from .binding import unique_id_for
 from .const import DOMAIN, SOURCE_DISCOVERY
 from .discovery import async_find_modules
@@ -134,8 +134,10 @@ def _trigger_for(hass: HomeAssistant, entry_uid: str, channel: int, mode: str, m
     return {"platform": "state", "entity_id": entity_id} if entity_id else None
 
 
-def _write_automations(path: str, entry_uid: str, new: list[dict]) -> None:
-    """automations.yaml lesen, eigene Einträge ersetzen und zurückschreiben (im Executor)."""
+def _write_automations(
+    path: str, entry_uid: str, expected: dict, written: dict, label: str, category_id: str | None
+) -> tuple[dict, list[str]]:
+    """automations.yaml lesen, nur die Teile der Integration fortschreiben und zurückschreiben (im Executor)."""
     import os
 
     from homeassistant.util.yaml import dump, load_yaml
@@ -145,10 +147,13 @@ def _write_automations(path: str, entry_uid: str, new: list[dict]) -> None:
         loaded = load_yaml(path)
         if isinstance(loaded, list):
             existing = loaded
-    merged = merge_automations(existing, entry_uid, new)
+    merged, new_written, conflicts = plan_module_automation(
+        existing, entry_uid, expected, written, label, category_id
+    )
     if merged != existing:
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(dump(merged))
+    return new_written, conflicts
 
 
 # Wörter für die Aktions-Aliase, z. B. "Lautsprecher umschalten"
@@ -190,34 +195,54 @@ async def _ensure_category(hass: HomeAssistant) -> str | None:
 
 
 async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Die Verknüpfungen des Eingangsmoduls als eine Automation in Home Assistant schreiben."""
+    """Die Verknüpfungen des Eingangsmoduls in die Automation schreiben.
+
+    Ergänzt und aktualisiert nur, was die Integration selbst geschrieben hat. Eigene Änderungen
+    an der Automation bleiben erhalten; Abweichungen werden als Meldung angezeigt.
+    """
     entry_uid = entry.unique_id or ""
     bindings = entry.options.get("bindings", [])
     multi_channels = {b["channel"] for b in bindings if b["mode"] != "single"}
-    branches = []
+    expected: dict[str, tuple[dict, dict]] = {}
     for binding in bindings:
         trigger = _trigger_for(
             hass, entry_uid, binding["channel"], binding["mode"], binding["channel"] in multi_channels
         )
         actions = _service_for(hass, binding)
-        if trigger and actions:
+        if not (trigger and actions):
+            continue
+        tid = f"ch{binding['channel']:02d}_{binding['mode']}"
+        if tid not in expected:
             target = actions[0]["data"]["entity_id"]
             verb = _VERBS.get(binding["action"], binding["action"])
-            branches.append(
-                {
-                    "trigger_id": f"ch{binding['channel']:02d}_{binding['mode']}",
-                    "trigger": trigger,
-                    "trigger_alias": _device_name(hass, trigger["entity_id"]),
-                    "action_alias": f"{_device_name(hass, target) or target} {verb}",
-                    "actions": actions,
-                }
-            )
-    category_id = await _ensure_category(hass) if branches else None
-    new = (
-        [build_module_automation(entry_uid, branches, entry.title or entry_uid, category_id)] if branches else []
-    )
+            trig = {**trigger, "id": tid}
+            trig_alias = _device_name(hass, trigger["entity_id"])
+            if trig_alias:
+                trig["alias"] = trig_alias
+            branch = {
+                "conditions": [{"condition": "trigger", "id": tid}],
+                "sequence": [],
+                "alias": f"{_device_name(hass, target) or target} {verb}",
+            }
+            expected[tid] = (trig, branch)
+        expected[tid][1]["sequence"].extend({"action": a["service"], "data": a["data"]} for a in actions)
+    category_id = await _ensure_category(hass) if expected else None
     path = hass.config.path("automations.yaml")
-    await hass.async_add_executor_job(_write_automations, path, entry_uid, new)
+    written = entry.options.get("written", {})
+    new_written, conflicts = await hass.async_add_executor_job(
+        _write_automations, path, entry_uid, expected, written, entry.title or entry_uid, category_id
+    )
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "written": new_written})
+    if conflicts:
+        await hass.services.async_call(
+            "persistent_notification",
+            "create",
+            {
+                "title": "xtreme house: Automation",
+                "message": "\n".join(conflicts),
+                "notification_id": f"xtreme_house_{entry_uid}_hinweise",
+            },
+        )
     await hass.services.async_call("automation", "reload", blocking=True)
 
 

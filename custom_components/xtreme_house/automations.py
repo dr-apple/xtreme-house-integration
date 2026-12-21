@@ -68,3 +68,112 @@ def merge_automations(existing: list[dict], entry_uid: str, new: list[dict]) -> 
     prefix = owned_prefix(entry_uid)
     kept = [item for item in existing if not str(item.get("id", "")).startswith(prefix)]
     return kept + new
+
+
+import copy
+
+
+def fingerprint(obj: object) -> str:
+    """Kennung eines Auslösers oder Zweigs, um zu erkennen, ob er seit dem Schreiben geändert wurde."""
+    import hashlib
+    import json
+
+    return hashlib.sha1(json.dumps(obj, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _branch_id(branch: dict) -> str | None:
+    """Auslöser-ID eines Zweigs (aus seiner Bedingung)."""
+    for cond in branch.get("conditions", []):
+        if cond.get("condition") == "trigger":
+            return cond.get("id")
+    return None
+
+
+def _decide(current, written_fp, expected, label: str, tid: str, conflicts: list[str]):
+    """Was mit einem einzelnen Teil (Auslöser oder Zweig) geschehen soll.
+
+    Returns (Ergebnis-Objekt oder None, neuer Fingerabdruck oder None).
+    """
+    if current is None:
+        # Nicht vorhanden: anlegen, nur wenn wir es noch nie geschrieben haben
+        if expected is None or written_fp is not None:
+            return None, None
+        return copy.deepcopy(expected), fingerprint(expected)
+    if written_fp is None:
+        # Nicht von uns geschrieben: unberührt lassen
+        if expected is not None and fingerprint(expected) != fingerprint(current):
+            conflicts.append(f"{tid}: {label} wurde von dir angelegt und bleibt unverändert.")
+        return current, None
+    if fingerprint(current) == written_fp:
+        # Unverändert seit dem letzten Schreiben: durch den neuen Stand ersetzen (oder entfernen)
+        if expected is None:
+            return None, None
+        return copy.deepcopy(expected), fingerprint(expected)
+    # Von dir geändert: deine Version behalten
+    if expected is not None and fingerprint(expected) != fingerprint(current):
+        conflicts.append(f"{tid}: {label} wurde von dir geändert und bleibt unverändert.")
+    return current, written_fp
+
+
+def plan_module_automation(
+    existing: list[dict],
+    entry_uid: str,
+    expected: dict[str, tuple[dict, dict]],
+    written: dict[str, dict],
+    label: str,
+    category_id: str | None = None,
+) -> tuple[list[dict], dict[str, dict], list[str]]:
+    """Die Automation des Moduls fortschreiben, ohne eigene Änderungen zu überschreiben.
+
+    expected: {trigger_id: (auslöser, zweig)} aus den Verknüpfungen.
+    written: {trigger_id: {"t": fingerprint, "b": fingerprint}} aus dem letzten Schreiben.
+    Returns: (neue automations-Liste, neuer written-Stand, Hinweise für den Nutzer).
+    """
+    module_id = module_automation_id(entry_uid)
+    cur = next((a for a in existing if a.get("id") == module_id), None)
+    cur_triggers = list((cur or {}).get("trigger", []))
+    cur_choose: list[dict] = []
+    for act in (cur or {}).get("action", []):
+        cur_choose.extend(act.get("choose", []))
+    trig_by_id = {t["id"]: t for t in cur_triggers if "id" in t}
+    branch_by_id = {b_id: b for b in cur_choose if (b_id := _branch_id(b))}
+
+    ids = list(trig_by_id)
+    for tid in list(expected) + list(written) + list(branch_by_id):
+        if tid not in ids:
+            ids.append(tid)
+
+    conflicts: list[str] = []
+    new_written: dict[str, dict] = {}
+    out_triggers: list[dict] = []
+    out_branches: list[dict] = []
+    for tid in ids:
+        exp_t, exp_b = expected.get(tid, (None, None))
+        w = written.get(tid, {})
+        t, t_fp = _decide(trig_by_id.get(tid), w.get("t"), exp_t, "Auslöser", tid, conflicts)
+        b, b_fp = _decide(branch_by_id.get(tid), w.get("b"), exp_b, "Aktion", tid, conflicts)
+        if t is not None:
+            out_triggers.append(t)
+        if b is not None:
+            out_branches.append(b)
+        if t_fp is not None or b_fp is not None:
+            new_written[tid] = {"t": t_fp, "b": b_fp}
+
+    if not out_triggers and not out_branches:
+        return [a for a in existing if a is not cur], {}, conflicts
+    if cur is None:
+        result = {
+            "id": module_id,
+            "alias": f"xtreme house: {label}",
+            "description": "Von der Integration xtreme house angelegt. Wird über den Dienst "
+            "xtreme_house.sync_automations ergänzt; eigene Änderungen bleiben erhalten.",
+            "mode": "single",
+        }
+        if category_id:
+            result["category"] = category_id
+    else:
+        result = dict(cur)
+    result["trigger"] = out_triggers
+    result["action"] = [{"choose": out_branches}] if out_branches else []
+    merged = [result if a is cur else a for a in existing] if cur is not None else existing + [result]
+    return merged, new_written, conflicts
