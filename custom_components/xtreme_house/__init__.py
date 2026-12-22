@@ -193,7 +193,24 @@ def _service_for(hass: HomeAssistant, binding: dict, held: str | None = None) ->
         if not entity_id:
             continue
         if action == "full":
-            actions.append({"action": "light.toggle", "data": {"entity_id": entity_id, "brightness_pct": 100}})
+            # an/aus: aus -> 100 %, an -> aus (light.toggle würde bei "an" die Helligkeit ignorieren)
+            actions.append(
+                {
+                    "choose": [
+                        {
+                            "conditions": [{"condition": "state", "entity_id": entity_id, "state": "on"}],
+                            "sequence": [{"action": "light.turn_off", "target": {"entity_id": entity_id}}],
+                        }
+                    ],
+                    "default": [
+                        {
+                            "action": "light.turn_on",
+                            "target": {"entity_id": entity_id},
+                            "data": {"brightness_pct": 100},
+                        }
+                    ],
+                }
+            )
         elif action == "step":
             actions.append(
                 {"action": "light.turn_on", "data": {"entity_id": entity_id, "brightness_pct": _step_template(entity_id)}}
