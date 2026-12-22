@@ -5,11 +5,14 @@ from __future__ import annotations
 import json
 
 MODES = ("single", "double", "triple", "long")
-ACTIONS = ("toggle", "on", "off", "open", "close", "stop", "full", "step", "dim_up", "dim_down", "dim_auto")
+ACTIONS = (
+    "toggle", "on", "off", "open", "close", "stop", "full", "step", "dim_up", "dim_down", "dim_auto",
+    "half", "pos_step", "hold_open", "hold_close",
+)
 # Welche Aktionen zu welchem Ziel passen: ch = Schalter, rl = Rollladen, dm = Dimmer-Kanal
 ACTIONS_FOR_KIND = {
     "ch": ("toggle", "on", "off"),
-    "rl": ("toggle", "open", "close", "stop"),
+    "rl": ("toggle", "open", "close", "stop", "half", "pos_step", "hold_open", "hold_close"),
     "dm": ("toggle", "on", "off", "full", "step", "dim_up", "dim_down", "dim_auto"),
 }
 # Dimmstufen: "step" ändert um diesen Anteil in Prozent, "dim_*" läuft beim Halten in dieser Schrittweite
@@ -22,6 +25,12 @@ DIM_HALF_PCT = 50
 # Richtung bei dim_auto: unter dieser Helligkeit (0-255) hoch, sonst runter
 DIM_AUTO_SPLIT = 127
 DIM_ACTIONS = ("dim_up", "dim_down", "dim_auto")
+# Rollladen: Doppel = auf 50 %, Dreifach = 10-%-Schritte (wie Licht), Lang = fahren, solange gehalten
+COVER_HALF_POS = 50
+COVER_POS_STEP = 10
+HOLD_ACTIONS = ("hold_open", "hold_close")
+# Sicherheitsgrenze, falls der Sensor beim Loslassen nicht meldet (Sekunden)
+COVER_HOLD_TIMEOUT_S = 60
 def parse_event(payload: str) -> tuple[int, str] | None:
     """Ereignis vom Taster lesen. Payload: {"ch": 3, "event_type": "single"} -> (3, "single")."""
     try:

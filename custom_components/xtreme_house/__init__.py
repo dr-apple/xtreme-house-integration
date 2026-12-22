@@ -13,7 +13,11 @@ from homeassistant.helpers.typing import ConfigType
 
 from .automations import plan_module_automation
 from .binding import (
+    COVER_HALF_POS,
+    COVER_HOLD_TIMEOUT_S,
+    COVER_POS_STEP,
     DIM_ACTIONS,
+    HOLD_ACTIONS,
     DIM_AUTO_SPLIT,
     DIM_HALF_PCT,
     DIM_HOLD_START_MS,
@@ -181,6 +185,31 @@ def _entity_of(action: dict) -> str:
     return (action.get("data") or action.get("target") or {}).get("entity_id", "")
 
 
+def _cover_step_template(entity_id: str) -> str:
+    """Rollladen-Position: ab 50 % ein Schritt zu (min. 0 %), darunter einer auf (max. 100 %)."""
+    pos = f"(state_attr('{entity_id}', 'current_position') | int(0))"
+    return (
+        f"{{% set p = {pos} %}}{{{{ [p - {COVER_POS_STEP}, 0] | max if p >= {COVER_HALF_POS} "
+        f"else [p + {COVER_POS_STEP}, 100] | min }}}}"
+    )
+
+
+def _cover_hold(entity_id: str, held: str, action: str) -> list[dict]:
+    """Fahren, solange der Taster gehalten wird; beim Loslassen (oder nach Zeitgrenze) stoppen."""
+    service = "open_cover" if action == "hold_open" else "close_cover"
+    return [
+        {"delay": {"milliseconds": DIM_HOLD_START_MS}},
+        {"condition": "state", "entity_id": held, "state": "on"},
+        {"action": f"cover.{service}", "target": {"entity_id": entity_id}},
+        {
+            "wait_template": f"{{{{ is_state('{held}', 'off') }}}}",
+            "timeout": {"seconds": COVER_HOLD_TIMEOUT_S},
+            "continue_on_timeout": True,
+        },
+        {"action": "cover.stop_cover", "target": {"entity_id": entity_id}},
+    ]
+
+
 def _service_for(hass: HomeAssistant, binding: dict, held: str | None = None) -> list[dict]:
     """Aufrufe einer Verknüpfung in HA-Form, für die Automation aufbereitet.
 
@@ -191,6 +220,18 @@ def _service_for(hass: HomeAssistant, binding: dict, held: str | None = None) ->
     for target in binding["targets"]:
         entity_id = _entity_for(hass, target["module"], target["channel"], target["kind"])
         if not entity_id:
+            continue
+        if entity_id.startswith("cover.") and action in ("half", "pos_step", *HOLD_ACTIONS):
+            if action == "half":
+                actions.append(
+                    {"action": "cover.set_cover_position", "target": {"entity_id": entity_id}, "data": {"position": COVER_HALF_POS}}
+                )
+            elif action == "pos_step":
+                actions.append(
+                    {"action": "cover.set_cover_position", "target": {"entity_id": entity_id}, "data": {"position": _cover_step_template(entity_id)}}
+                )
+            elif held:
+                actions.extend(_cover_hold(entity_id, held, action))
             continue
         if action == "full":
             # an/aus: aus -> 100 %, an -> aus (light.toggle würde bei "an" die Helligkeit ignorieren)
@@ -334,7 +375,7 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
     expected: dict[str, tuple[dict, dict]] = {}
     for binding in bindings:
         held = _held_for(hass, entry_uid, binding["channel"])
-        if binding["action"] in DIM_ACTIONS:
+        if binding["action"] in (*DIM_ACTIONS, *HOLD_ACTIONS):
             trigger = {"platform": "state", "entity_id": held, "from": "off", "to": "on"} if held else None
         else:
             trigger = _trigger_for(

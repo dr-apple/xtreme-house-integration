@@ -37,3 +37,18 @@ class ActionForTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RollladenActionsTest(unittest.TestCase):
+    def test_rl_accepts_gesture_actions(self):
+        from binding import make_binding
+
+        for action in ("half", "pos_step", "hold_open", "hold_close"):
+            b = make_binding(3, "double", action, [{"module": "m", "channel": 2, "kind": "rl"}])
+            self.assertEqual(b["action"], action)
+
+    def test_switch_rejects_gesture_actions(self):
+        from binding import make_binding
+
+        with self.assertRaises(ValueError):
+            make_binding(3, "double", "half", [{"module": "m", "channel": 2, "kind": "ch"}])
