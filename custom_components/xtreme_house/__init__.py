@@ -309,7 +309,6 @@ def _test_bindings() -> list[dict]:
         bindings.append(make_binding(channel, "double", "full", target))
         bindings.append(make_binding(channel, "triple", "step", target))
         bindings.append(make_binding(channel, "long", "dim_auto", target))
-    bindings.append(make_binding(15, "kombi", "stop", shutter, partner=16))
     return bindings
 
 
@@ -424,7 +423,11 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
             continue
         tid = f"ch{binding['channel']:02d}_{binding['mode']}"
         if tid not in expected:
-            target = next((e for e in map(_entity_of, actions) if e), "")
+            # Ziel direkt aus der Verknüpfung: Aktionen können auch Auswahlen sein (ohne entity_id)
+            target = next(
+                (e for e in (_entity_for(hass, t["module"], t["channel"], t["kind"]) for t in binding["targets"]) if e),
+                "",
+            )
             verb = _VERBS.get(binding["action"], binding["action"])
             trig = {**trigger, "id": tid}
             # MQTT-Auslöser (Kombi) haben keine entity_id
