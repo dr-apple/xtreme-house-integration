@@ -195,6 +195,9 @@ def plan_module_automation(
             result["category"] = category_id
     else:
         result = dict(cur)
+        # Modus bei jedem Sync setzen, auch bei bestehenden Automationen (sonst bleibt "single")
+        result["mode"] = "parallel"
+        result["max"] = 10
     # Home Assistant erlaubt nur eine Schreibweise: triggers/actions (nie trigger/action daneben)
     result.pop("trigger", None)
     result.pop("action", None)
