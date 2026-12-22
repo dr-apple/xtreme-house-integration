@@ -143,11 +143,14 @@ def plan_module_automation(
     written: dict[str, dict],
     label: str,
     category_id: str | None = None,
+    force: bool = False,
 ) -> tuple[list[dict], dict[str, dict], list[str]]:
     """Die Automation des Moduls fortschreiben, ohne eigene Änderungen zu überschreiben.
 
     expected: {trigger_id: (auslöser, zweig)} aus den Verknüpfungen.
     written: {trigger_id: {"t": fingerprint, "b": fingerprint}} aus dem letzten Schreiben.
+    force: True bei der Testbelegung. Dann gilt jeder heute vorhandene Teil als von uns geschrieben
+    und wird durch den neuen Stand ersetzt, der gespeicherte Stand wird ignoriert.
     Returns: (neue automations-Liste, neuer written-Stand, Hinweise für den Nutzer).
     """
     module_id = module_automation_id(entry_uid)
@@ -171,6 +174,11 @@ def plan_module_automation(
     for tid in ids:
         exp_t, exp_b = expected.get(tid, (None, None))
         w = written.get(tid, {})
+        if force:
+            w = {
+                "t": fingerprint(normalize_trigger(trig_by_id[tid])) if tid in trig_by_id else None,
+                "b": fingerprint(branch_by_id[tid]) if tid in branch_by_id else None,
+            }
         t, t_fp = _decide(trig_by_id.get(tid), w.get("t"), exp_t, "Auslöser", tid, conflicts, normalize_trigger)
         b, b_fp = _decide(branch_by_id.get(tid), w.get("b"), exp_b, "Aktion", tid, conflicts)
         if t is not None:
