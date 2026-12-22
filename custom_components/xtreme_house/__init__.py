@@ -198,11 +198,23 @@ def _cover_step_template(entity_id: str) -> str:
 
 def _cover_hold(entity_id: str, held: str, action: str) -> list[dict]:
     """Fahren, solange der Taster gehalten wird; beim Loslassen (oder nach Zeitgrenze) stoppen."""
-    service = "open_cover" if action == "hold_open" else "close_cover"
+    # hold_open: offen -> schließen (sonst würde open bei 100 % nichts tun), sonst öffnen
+    if action == "hold_open":
+        move = {
+            "choose": [
+                {
+                    "conditions": [{"condition": "state", "entity_id": entity_id, "state": "open"}],
+                    "sequence": [{"action": "cover.close_cover", "target": {"entity_id": entity_id}}],
+                }
+            ],
+            "default": [{"action": "cover.open_cover", "target": {"entity_id": entity_id}}],
+        }
+    else:
+        move = {"action": "cover.close_cover", "target": {"entity_id": entity_id}}
     return [
         {"delay": {"milliseconds": DIM_HOLD_START_MS}},
         {"condition": "state", "entity_id": held, "state": "on"},
-        {"action": f"cover.{service}", "target": {"entity_id": entity_id}},
+        move,
         {
             "wait_template": f"{{{{ is_state('{held}', 'off') }}}}",
             "timeout": {"seconds": COVER_HOLD_TIMEOUT_S},
