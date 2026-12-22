@@ -20,23 +20,23 @@ The integration finds both modules through MQTT discovery, lets you link every b
 - **Automatic discovery** of input and relay modules via MQTT.
 - **Bindings** in the options dialog: channel, press mode, action and target.
 - **Press modes:** single, double, triple and long press (multi-press channels only).
-- **Actions:** toggle, on, off, open, close, stop, 50 % (shutters), position ±10 % (shutters), hold control (shutters: move while pressed, stop on release) and dimming (lights: brighter/darker, holding dims in 3 % steps). Roller shutters and gates use open/close, switches use toggle.
-- **Gestures per button:** single, double, triple and long press. The branch names in the automation end with the gesture, e.g. "Rollladen 1 Position dreifach".
+- **Actions:** switch, move and stop shutters, move shutters for as long as the button is held. All actions are in the [table below](#actions).
 - **One automation per input module** with aliases ("Lautsprecher umschalten", "Rollladen 1 öffnen") and the category *xtreme house*.
 - **Your changes are kept:** The integration only updates parts it wrote itself. Anything you changed in the automation stays as it is, and you get a notification when a change would have been overwritten.
 
 ## Screenshots
 
-![Integration page in Home Assistant](docs/images/screenshot-integration.jpg)
+The integration with both modules and a newly found DC dimmer:
 
-![Automation created by the integration](docs/images/screenshot-automation.jpg)
+![Integration page in Home Assistant](docs/images/screenshot-integration.png)
 
 ## Requirements
 
 - Home Assistant 2024.1 or newer
 - MQTT integration with a broker the modules are connected to
-- Input module firmware `xh16io` 0.1.27 or newer (gestures single, double, triple, long, combo)
-- Relay module firmware `relais16` 0.1.28 or newer (live shutter position)
+- Input module firmware `xh16io` 0.1.13 or newer, tested with 0.1.27
+- Relay module firmware `relais16` 0.1.21 or newer, tested with 0.1.28
+- Optional: [DC dimmer](https://github.com/dr-apple/xtreme-house-dc-dimmer) firmware, tested with 0.2.21
 
 ## Installation
 
@@ -46,14 +46,54 @@ The integration finds both modules through MQTT discovery, lets you link every b
 
 ## Linking buttons
 
-Settings → Devices & services → **xtreme house** → **16 Kanal Eingang** → Configure:
+Settings → Devices & services → **xtreme house** → gear icon next to **16 Kanal Eingang**:
 
-1. Add a channel with its press mode (single, double, triple or long).
-2. Pick the action (e.g. *toggle*).
-3. Pick the target (a switch channel or a roller shutter channel of the relay module).
-4. Save.
+![Link menu](docs/images/dialog-menue.png)
 
-Each link is stored in the integration's options. The automation is built from these links.
+1. Choose *Add link*, then the button channel and the press mode.
+
+   ![Button channel and press mode](docs/images/dialog-taster.png)
+
+2. Pick one or more outputs and the action. Matching outputs are suggested by name and room, remove the ones you do not need with the X.
+
+   ![Outputs and action](docs/images/dialog-ausgaenge.png)
+
+3. Save with OK.
+4. Call the service `xtreme_house.sync_automations` so that the automation is written.
+
+The first menu entry assigns all 16 inputs at once, the last one removes a single link.
+
+### Press modes
+
+| Mode | Trigger |
+|---|---|
+| `single` | Press once |
+| `double` | Press twice quickly |
+| `triple` | Press three times quickly |
+| `long` | Long press |
+| `kombi` | Two buttons at once. Not usable in the dialog yet, because the second button cannot be chosen |
+
+### Actions
+
+| Action | Target | Effect |
+|---|---|---|
+| `toggle` | Switch, light | Toggle |
+| `toggle` | Shutter | Open or closed: toggle. Moving: stop |
+| `toggle` | Buzzer, door opener | Send a pulse |
+| `on`, `off` | Switch, light | Turn on or off |
+| `open`, `close`, `stop` | Shutter, gate, screen | Open, close, stop |
+| `hold_open` | Shutter | Moves while the button is held and stops on release. Closes if it is open, otherwise opens (from 0.1.35) |
+| `hold_close` | Shutter | Closes while the button is held |
+| `half` | Shutter | Move to 50 % |
+| `pos_step` | Shutter | From 50 % up: 10 % further closed, below: 10 % further open |
+| `full` | Dimmer | Off → 100 %, on → off |
+| `step` | Dimmer | Off → 10 %, from 50 % up: 10 % darker, below: 10 % brighter |
+| `dim_up`, `dim_down`, `dim_auto` | Dimmer | Dims in 3 % steps while the button is held. `dim_auto` picks the direction from the brightness |
+
+**Limits:**
+
+- `half` and `pos_step` need a shutter that can move to a position. The relay module cannot do that.
+- The dialog currently rejects `full`, `step` and the `dim_…` actions, because it treats dimmer channels as switches. `toggle`, `on` and `off` work. Build dimming in the automation, see the [example](#example-hold-to-dim-a-light).
 
 ## The automation
 
@@ -72,6 +112,14 @@ service: xtreme_house.sync_automations
 
 It is never changed on restart or when you save the options.
 
+The triggers, one per button and gesture:
+
+![Triggers of the automation](docs/images/screenshot-ausloeser.png)
+
+The actions of a customised automation, some option names were changed by hand here:
+
+![Actions of the automation](docs/images/screenshot-automation.png)
+
 ### How the sync treats your changes
 
 | Situation | What happens |
@@ -82,11 +130,11 @@ It is never changed on restart or when you save the options.
 | Part you deleted | Not added back |
 | Link removed in the integration | Part removed, unless you changed it |
 
-Use the automation editor for everything the integration does not know, such as combined actions or delays.
+Use the automation editor for everything the integration does not know, such as dimming, combined actions or delays.
 
 ## Example: hold to dim a light
 
-The integration can create dimming actions for lights (dim with hold, set brightness). The example above shows how to build your own variant in the automation. The sync keeps your changes.
+Add dimming to the automation yourself, the sync keeps your changes:
 
 - Trigger: the button's sensor turns `on` (press).
 - Action: wait 0.5 s, then dim in 3 % steps while the sensor stays `on`. The direction follows the current brightness: below 50 % brighter, otherwise darker.

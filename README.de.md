@@ -20,23 +20,23 @@ Die Integration findet beide Module über MQTT-Discovery, verknüpft jeden Taste
 - **Automatische Erkennung** von Eingangs- und Relaismodulen über MQTT.
 - **Verknüpfungen** im Optionen-Dialog: Kanal, Tastermodus, Aktion und Ziel.
 - **Tastermodi:** einzeln, doppelt, dreifach und lang (nur bei Kanälen mit mehreren Modi).
-- **Aktionen:** umschalten, einschalten, ausschalten, öffnen, schließen, stoppen, 50 % (Rollläden), Position ±10 % (Rollläden), Steuerung halten (Rollläden: solange gedrückt fahren, beim Loslassen stoppen) und Dimmen (Lichter: heller/dunkler, Halten dimmt in 3-%-Schritten). Rollläden und Tore nutzen öffnen/schließen, Schalter umschalten.
-- **Gesten je Taster:** einzeln, doppelt, dreifach und lang. Die Namen der Zweige in der Automation enden mit der Geste, z. B. „Rollladen 1 Position dreifach“.
+- **Aktionen:** schalten, Rollläden fahren und stoppen, Rollläden fahren, solange der Taster gehalten wird. Alle Aktionen stehen [unten in der Tabelle](#aktionen).
 - **Eine Automation pro Eingangsmodul** mit sprechenden Namen („Lautsprecher umschalten“, „Rollladen 1 öffnen“) und der Kategorie *xtreme house*.
 - **Deine Änderungen bleiben:** Die Integration aktualisiert nur Teile, die sie selbst geschrieben hat. Alles, was du an der Automation geändert hast, bleibt erhalten, und du bekommst eine Meldung, wenn eine Änderung überschrieben worden wäre.
 
 ## Screenshots
 
-![Integrationsseite in Home Assistant](docs/images/screenshot-integration.jpg)
+Die Integration mit beiden Modulen und einem neu gefundenen DC-Dimmer:
 
-![Von der Integration angelegte Automation](docs/images/screenshot-automation.jpg)
+![Integrationsseite in Home Assistant](docs/images/screenshot-integration.png)
 
 ## Voraussetzungen
 
 - Home Assistant 2024.1 oder neuer
 - MQTT-Integration mit dem Broker, an dem die Module hängen
-- Firmware Eingangsmodul `xh16io` ab 0.1.27 (Gesten einzeln, doppelt, dreifach, lang, Kombi)
-- Firmware Relaismodul `relais16` ab 0.1.28 (Rollladen-Position live)
+- Firmware Eingangsmodul `xh16io` ab 0.1.13, getestet mit 0.1.27
+- Firmware Relaismodul `relais16` ab 0.1.21, getestet mit 0.1.28
+- Optional: Firmware [DC-Dimmer](https://github.com/dr-apple/xtreme-house-dc-dimmer), getestet mit 0.2.21
 
 ## Installation
 
@@ -46,14 +46,54 @@ Die Integration findet beide Module über MQTT-Discovery, verknüpft jeden Taste
 
 ## Taster verknüpfen
 
-Einstellungen → Geräte & Dienste → **xtreme house** → **16 Kanal Eingang** → Konfigurieren:
+Einstellungen → Geräte & Dienste → **xtreme house** → Zahnrad bei **16 Kanal Eingang**:
 
-1. Kanal mit seinem Tastermodus (einzeln, doppelt, dreifach oder lang) hinzufügen.
-2. Aktion wählen (z. B. *umschalten*).
-3. Ziel wählen (ein Schaltkanal oder ein Rollladenkanal des Relaismoduls).
-4. Speichern.
+![Menü der Verknüpfungen](docs/images/dialog-menue.png)
 
-Jede Verknüpfung wird in den Optionen der Integration gespeichert. Die Automation entsteht aus diesen Verknüpfungen.
+1. *Verknüpfung hinzufügen* wählen, dann den Taster-Kanal und den Tastermodus.
+
+   ![Taster-Kanal und Tastermodus](docs/images/dialog-taster.png)
+
+2. Einen oder mehrere Ausgänge und die Aktion wählen. Passende Ausgänge sind nach Name und Raum vorgeschlagen, überflüssige entfernst du mit dem X.
+
+   ![Ausgänge und Aktion](docs/images/dialog-ausgaenge.png)
+
+3. Mit OK speichern.
+4. Den Dienst `xtreme_house.sync_automations` aufrufen, damit die Automation geschrieben wird.
+
+*Zuordnung zu anderen Modulen* legt alle 16 Eingänge auf einmal fest, *Verknüpfung entfernen* löscht eine einzelne.
+
+### Tastermodi
+
+| Modus | Auslöser |
+|---|---|
+| `single` | Einmal drücken |
+| `double` | Zweimal kurz drücken |
+| `triple` | Dreimal kurz drücken |
+| `long` | Lang drücken |
+| `kombi` | Zwei Taster gleichzeitig. Im Dialog noch nicht nutzbar, weil sich der zweite Taster nicht wählen lässt |
+
+### Aktionen
+
+| Aktion | Ziel | Wirkung |
+|---|---|---|
+| `toggle` | Schalter, Licht | Umschalten |
+| `toggle` | Rollladen | Steht er offen oder geschlossen: umschalten. Fährt er: stoppen |
+| `toggle` | Summer, Türöffner | Impuls auslösen |
+| `on`, `off` | Schalter, Licht | Ein- oder ausschalten |
+| `open`, `close`, `stop` | Rollladen, Tor, Leinwand | Öffnen, schließen, stoppen |
+| `hold_open` | Rollladen | Fährt, solange der Taster gehalten wird, und stoppt beim Loslassen. Ist er offen, schließt er, sonst öffnet er (ab 0.1.35) |
+| `hold_close` | Rollladen | Schließt, solange der Taster gehalten wird |
+| `half` | Rollladen | Auf 50 % fahren |
+| `pos_step` | Rollladen | Ab 50 % um 10 % weiter zu, darunter um 10 % weiter auf |
+| `full` | Dimmer | Aus → 100 %, an → aus |
+| `step` | Dimmer | Aus → 10 %, ab 50 % um 10 % dunkler, darunter um 10 % heller |
+| `dim_up`, `dim_down`, `dim_auto` | Dimmer | Dimmt in 3-%-Schritten, solange der Taster gehalten wird. `dim_auto` wählt die Richtung nach der Helligkeit |
+
+**Einschränkungen:**
+
+- `half` und `pos_step` brauchen einen Rollladen, der eine Position anfahren kann. Das Relaismodul kann das nicht.
+- `full`, `step` und die `dim_…`-Aktionen lehnt der Dialog zurzeit ab, weil er Dimmer-Kanäle als Schalter behandelt. `toggle`, `on` und `off` gehen. Dimmen baust du in der Automation, siehe [Beispiel](#beispiel-lang-halten-zum-dimmen).
 
 ## Die Automation
 
@@ -72,6 +112,14 @@ service: xtreme_house.sync_automations
 
 Beim Neustart oder beim Speichern der Optionen wird sie nicht verändert.
 
+Die Auslöser, einer pro Taster und Geste:
+
+![Auslöser der Automation](docs/images/screenshot-ausloeser.png)
+
+Die Aktionen einer angepassten Automation, die Namen der Optionen sind hier teils von Hand geändert:
+
+![Aktionen der Automation](docs/images/screenshot-automation.png)
+
 ### Was der Sync mit deinen Änderungen macht
 
 | Situation | Was passiert |
@@ -82,11 +130,11 @@ Beim Neustart oder beim Speichern der Optionen wird sie nicht verändert.
 | Teil, das du gelöscht hast | Wird nicht wieder angelegt |
 | Verknüpfung in der Integration entfernt | Teil wird entfernt, solange du es nicht geändert hast |
 
-Alles, was die Integration nicht kennt (Dimmen, kombinierte Aktionen, Verzögerungen), baust du im Automations-Editor ein.
+Alles, was die Integration nicht anlegen kann (Dimmen, kombinierte Aktionen, Verzögerungen), baust du im Automations-Editor ein.
 
 ## Beispiel: lang halten zum Dimmen
 
-Die Integration kann Dimm-Aktionen für Lichter anlegen (Dimmen mit Halten, Helligkeit einstellen). Das Beispiel unten zeigt, wie du eine eigene Variante in der Automation baust. Der Sync lässt deine Änderungen stehen.
+Dimmen ergänzt du selbst in der Automation, der Sync lässt deine Änderungen stehen:
 
 - Auslöser: der Taster-Sensor wird `on` (Tastendruck).
 - Aktion: 0,5 s warten, dann in 3-%-Schritten dimmen, solange der Sensor `on` bleibt. Die Richtung ergibt sich aus der aktuellen Helligkeit: unter 50 % heller, sonst dunkler.
