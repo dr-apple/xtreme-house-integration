@@ -224,16 +224,19 @@ def _service_for(hass: HomeAssistant, binding: dict, held: str | None = None) ->
         if not entity_id:
             continue
         if entity_id.startswith("cover.") and action == "toggle":
-            # Rollladen: eindeutig statt toggle (toggle bricht beim Tasmota-Rollladen die Fahrt sofort ab)
+            # Rollladen wie in der Vorlage des Nutzers: ruhend umschalten, fahrend anhalten
             actions.append(
                 {
                     "choose": [
                         {
-                            "conditions": [{"condition": "state", "entity_id": entity_id, "state": ["open", "opening"]}],
-                            "sequence": [{"action": "cover.close_cover", "target": {"entity_id": entity_id}}],
-                        }
-                    ],
-                    "default": [{"action": "cover.open_cover", "target": {"entity_id": entity_id}}],
+                            "conditions": [{"condition": "state", "entity_id": entity_id, "state": ["open", "closed"]}],
+                            "sequence": [{"action": "cover.toggle", "target": {"entity_id": entity_id}}],
+                        },
+                        {
+                            "conditions": [{"condition": "state", "entity_id": entity_id, "state": ["opening", "closing"]}],
+                            "sequence": [{"action": "cover.stop_cover", "target": {"entity_id": entity_id}}],
+                        },
+                    ]
                 }
             )
             continue
@@ -356,6 +359,10 @@ _VERBS = {
     "open": "öffnen",
     "close": "schliessen",
     "stop": "stoppen",
+    "half": "50 %",
+    "pos_step": "Position",
+    "hold_open": "Steuerung",
+    "hold_close": "Steuerung",
 }
 AUTOMATION_CATEGORY = "xtreme house"
 
@@ -424,10 +431,12 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
             trig_alias = _device_name(hass, trigger["entity_id"]) if "entity_id" in trigger else None
             if trig_alias:
                 trig["alias"] = trig_alias
+            # Rollladen: Name des Eingangs (wie in der Vorlage), sonst Name des Ziels
+            base = trig_alias if target.startswith("cover.") and trig_alias else (_device_name(hass, target) or target)
             branch = {
                 "conditions": [{"condition": "trigger", "id": tid}],
                 "sequence": [],
-                "alias": f"{_device_name(hass, target) or target} {verb}",
+                "alias": f"{base} {verb}",
             }
             expected[tid] = (trig, branch)
         expected[tid][1]["sequence"].extend(actions)
