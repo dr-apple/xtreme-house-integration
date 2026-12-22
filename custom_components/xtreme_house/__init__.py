@@ -12,7 +12,15 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
 from .automations import plan_module_automation
-from .binding import DIM_ACTIONS, DIM_HALF_PCT, DIM_HOLD_STEP_PCT, DIM_STEP_PCT, make_binding, unique_id_for
+from .binding import (
+    DIM_ACTIONS,
+    DIM_AUTO_SPLIT,
+    DIM_HALF_PCT,
+    DIM_HOLD_STEP_PCT,
+    DIM_STEP_PCT,
+    make_binding,
+    unique_id_for,
+)
 from .const import DOMAIN, SOURCE_DISCOVERY
 from .discovery import async_find_modules
 
@@ -131,18 +139,25 @@ def _step_template(entity_id: str) -> str:
 
 
 def _hold_dim(entity_id: str, held: str, action: str) -> dict:
-    """Dimmen, solange der Taster gehalten wird. Stoppt bei 0 bzw. 255 oder beim Loslassen."""
-    up = action == "dim_up"
-    bound = "< 255" if up else "> 0"
-    step = DIM_HOLD_STEP_PCT if up else -DIM_HOLD_STEP_PCT
+    """Dimmen, solange der Taster gehalten wird. Stoppt bei 0 bzw. 255 oder beim Loslassen.
+
+    dim_auto: unter DIM_AUTO_SPLIT hoch, sonst runter (wie die frühere Automation).
+    """
+    brightness = f"(state_attr('{entity_id}', 'brightness') | int(0))"
+    if action == "dim_auto":
+        bound = (
+            f"{{% set b = {brightness} %}}{{{{ (b < 255) if b < {DIM_AUTO_SPLIT} else (b > 0) }}}}"
+        )
+        step = f"{{{{ {DIM_HOLD_STEP_PCT} if {brightness} < {DIM_AUTO_SPLIT} else -{DIM_HOLD_STEP_PCT} }}}}"
+    else:
+        up = action == "dim_up"
+        bound = f"{{{{ {brightness} {'< 255' if up else '> 0'} }}}}"
+        step = DIM_HOLD_STEP_PCT if up else -DIM_HOLD_STEP_PCT
     return {
         "repeat": {
             "while": [
                 {"condition": "state", "entity_id": held, "state": "on"},
-                {
-                    "condition": "template",
-                    "value_template": f"{{{{ (state_attr('{entity_id}', 'brightness') | int(0)) {bound} }}}}",
-                },
+                {"condition": "template", "value_template": bound},
             ],
             "sequence": [
                 {"action": "light.turn_on", "target": {"entity_id": entity_id}, "data": {"brightness_step_pct": step}},
@@ -203,7 +218,7 @@ def _test_bindings() -> list[dict]:
         bindings.append(make_binding(channel, "single", "toggle", target))
         bindings.append(make_binding(channel, "double", "full", target))
         bindings.append(make_binding(channel, "triple", "step", target))
-        bindings.append(make_binding(channel, "long", "dim_up", target))
+        bindings.append(make_binding(channel, "long", "dim_auto", target))
     return bindings
 
 

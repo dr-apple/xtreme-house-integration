@@ -22,6 +22,10 @@ class ActionForTests(unittest.TestCase):
         binding = make_binding(1, "single", "step", [{"module": "d", "channel": 1, "kind": "dm"}])
         self.assertEqual(binding["action"], "step")
 
+    def test_dimmer_channel_accepts_auto_direction(self):
+        binding = make_binding(1, "long", "dim_auto", [{"module": "d", "channel": 1, "kind": "dm"}])
+        self.assertEqual(binding["action"], "dim_auto")
+
     def test_dimmer_channel_rejects_roller_action(self):
         with self.assertRaises(ValueError):
             make_binding(1, "single", "open", [{"module": "d", "channel": 1, "kind": "dm"}])
