@@ -54,7 +54,8 @@ def build_module_automation(
         "alias": f"xtreme house: {label}",
         "description": "Von der Integration xtreme house angelegt. Wird nur über den Dienst "
         "xtreme_house.sync_automations neu geschrieben.",
-        "mode": "single",
+        "mode": "parallel",
+        "max": 10,
         "trigger": list(triggers.values()),
         "action": [{"choose": choose}] if choose else [],
     }
@@ -187,7 +188,8 @@ def plan_module_automation(
             "alias": f"xtreme house: {label}",
             "description": "Von der Integration xtreme house angelegt. Wird über den Dienst "
             "xtreme_house.sync_automations ergänzt; eigene Änderungen bleiben erhalten.",
-            "mode": "single",
+            "mode": "parallel",
+        "max": 10,
         }
         if category_id:
             result["category"] = category_id

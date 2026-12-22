@@ -16,6 +16,7 @@ from .binding import (
     DIM_ACTIONS,
     DIM_AUTO_SPLIT,
     DIM_HALF_PCT,
+    DIM_HOLD_START_MS,
     DIM_HOLD_STEP_PCT,
     DIM_STEP_PCT,
     make_binding,
@@ -139,7 +140,7 @@ def _step_template(entity_id: str) -> str:
     )
 
 
-def _hold_dim(entity_id: str, held: str, action: str) -> dict:
+def _hold_dim(entity_id: str, held: str, action: str) -> list[dict]:
     """Dimmen, solange der Taster gehalten wird. Stoppt bei 0 bzw. 255 oder beim Loslassen.
 
     dim_auto: unter DIM_AUTO_SPLIT hoch, sonst runter (wie die frühere Automation).
@@ -154,18 +155,23 @@ def _hold_dim(entity_id: str, held: str, action: str) -> dict:
         up = action == "dim_up"
         bound = f"{{{{ {brightness} {'< 255' if up else '> 0'} }}}}"
         step = DIM_HOLD_STEP_PCT if up else -DIM_HOLD_STEP_PCT
-    return {
-        "repeat": {
-            "while": [
-                {"condition": "state", "entity_id": held, "state": "on"},
-                {"condition": "template", "value_template": bound},
-            ],
-            "sequence": [
-                {"action": "light.turn_on", "target": {"entity_id": entity_id}, "data": {"brightness_step_pct": step}},
-                {"delay": {"milliseconds": 300}},
-            ],
-        }
-    }
+    return [
+        # Erst nach kurzer Haltezeit dimmen, sonst verstellt jeder Antippen (und Doppeldruck) die Helligkeit
+        {"delay": {"milliseconds": DIM_HOLD_START_MS}},
+        {"condition": "state", "entity_id": held, "state": "on"},
+        {
+            "repeat": {
+                "while": [
+                    {"condition": "state", "entity_id": held, "state": "on"},
+                    {"condition": "template", "value_template": bound},
+                ],
+                "sequence": [
+                    {"action": "light.turn_on", "target": {"entity_id": entity_id}, "data": {"brightness_step_pct": step}},
+                    {"delay": {"milliseconds": 300}},
+                ],
+            }
+        },
+    ]
 
 
 def _entity_of(action: dict) -> str:
@@ -194,7 +200,7 @@ def _service_for(hass: HomeAssistant, binding: dict, held: str | None = None) ->
             )
         elif action in DIM_ACTIONS:
             if held:
-                actions.append(_hold_dim(entity_id, held, action))
+                actions.extend(_hold_dim(entity_id, held, action))
         else:
             call = _call_for(entity_id, action)
             if call:
@@ -322,7 +328,7 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry) -> Non
             continue
         tid = f"ch{binding['channel']:02d}_{binding['mode']}"
         if tid not in expected:
-            target = _entity_of(actions[0])
+            target = next((e for e in map(_entity_of, actions) if e), "")
             verb = _VERBS.get(binding["action"], binding["action"])
             trig = {**trigger, "id": tid}
             trig_alias = _device_name(hass, trigger["entity_id"])

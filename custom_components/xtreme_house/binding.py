@@ -15,6 +15,8 @@ ACTIONS_FOR_KIND = {
 # Dimmstufen: "step" ändert um diesen Anteil in Prozent, "dim_*" läuft beim Halten in dieser Schrittweite
 DIM_STEP_PCT = 10
 DIM_HOLD_STEP_PCT = 3
+# Haltezeit, bevor Dimmen beginnt (ms)
+DIM_HOLD_START_MS = 500
 # Ab dieser Helligkeit (Prozent) geht "step" runter, darunter hoch
 DIM_HALF_PCT = 50
 # Richtung bei dim_auto: unter dieser Helligkeit (0-255) hoch, sonst runter
