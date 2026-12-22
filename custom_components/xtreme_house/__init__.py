@@ -98,6 +98,8 @@ def _entity_for(hass: HomeAssistant, module: str, channel: int, kind: str) -> st
     """Entity eines Kanals über seine eindeutige Kennung finden (bleibt bei Umbenennung gleich)."""
     registry = er.async_get(hass)
     uid = unique_id_for(module, channel, kind)
+    if kind == "ent":
+        return module if module and module.count(".") == 1 else None
     if kind == "rl":
         return registry.async_get_entity_id("cover", "mqtt", uid)
     for domain in _CHANNEL_DOMAINS:
@@ -273,9 +275,15 @@ def _held_for(hass: HomeAssistant, entry_uid: str, channel: int) -> str | None:
 
 
 def _test_bindings() -> list[dict]:
-    """Testaufbau: Eingänge 1-8 schalten Relais 7-14, Eingänge 9-16 dimmen Testlampen 1-8."""
+    """Testaufbau: Eingang 1 steuert den Kinderzimmer-Rollladen, Eingänge 2-8 schalten Relais 8-14,
+    Eingänge 9-16 dimmen Testlampen 1-8. Eingang 15 + 16 als Kombi-Paar: stoppt den Rollladen."""
     bindings = []
-    for channel in range(1, 9):
+    shutter = [{"module": "cover.kinderzimmer_rollladen", "channel": 0, "kind": "ent"}]
+    bindings.append(make_binding(1, "single", "toggle", shutter))
+    bindings.append(make_binding(1, "double", "half", shutter))
+    bindings.append(make_binding(1, "triple", "pos_step", shutter))
+    bindings.append(make_binding(1, "long", "hold_open", shutter))
+    for channel in range(2, 9):
         target = [{"module": TEST_RELAY_UID, "channel": channel + 6, "kind": "ch"}]
         bindings.append(make_binding(channel, "single", "toggle", target))
     for channel in range(9, 17):
@@ -284,6 +292,7 @@ def _test_bindings() -> list[dict]:
         bindings.append(make_binding(channel, "double", "full", target))
         bindings.append(make_binding(channel, "triple", "step", target))
         bindings.append(make_binding(channel, "long", "dim_auto", target))
+    bindings.append(make_binding(15, "kombi", "stop", shutter, partner=16))
     return bindings
 
 
@@ -377,6 +386,14 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
         held = _held_for(hass, entry_uid, binding["channel"])
         if binding["action"] in (*DIM_ACTIONS, *HOLD_ACTIONS):
             trigger = {"platform": "state", "entity_id": held, "from": "off", "to": "on"} if held else None
+        elif binding["mode"] == "kombi":
+            # Firmware meldet das Paar auf dem Sammel-Topic <Eingang-UID>/event
+            a, b = binding["channel"], binding["partner"]
+            trigger = {
+                "platform": "mqtt",
+                "topic": f"{entry_uid}/event",
+                "value_template": f"{{{{ value_json.event_type == 'kombi' and value_json.ch == {a} and value_json.ch2 == {b} }}}}",
+            }
         else:
             trigger = _trigger_for(
                 hass, entry_uid, binding["channel"], binding["mode"], binding["channel"] in multi_channels

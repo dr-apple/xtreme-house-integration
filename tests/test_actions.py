@@ -52,3 +52,23 @@ class RollladenActionsTest(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             make_binding(3, "double", "half", [{"module": "m", "channel": 2, "kind": "ch"}])
+
+
+class KombiAndEntityTest(unittest.TestCase):
+    def test_kombi_sorts_pair(self):
+        from binding import make_binding
+
+        b = make_binding(16, "kombi", "stop", [{"module": "cover.x", "channel": 0, "kind": "ent"}], partner=15)
+        self.assertEqual((b["channel"], b["partner"]), (15, 16))
+
+    def test_kombi_needs_partner(self):
+        from binding import make_binding
+
+        with self.assertRaises(ValueError):
+            make_binding(15, "kombi", "stop", [{"module": "cover.x", "channel": 0, "kind": "ent"}])
+
+    def test_ent_accepts_cover_actions(self):
+        from binding import make_binding
+
+        b = make_binding(1, "double", "half", [{"module": "cover.kinderzimmer_rollladen", "channel": 0, "kind": "ent"}])
+        self.assertEqual(b["action"], "half")

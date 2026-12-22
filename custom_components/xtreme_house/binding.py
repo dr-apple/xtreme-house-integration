@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-MODES = ("single", "double", "triple", "long")
+MODES = ("single", "double", "triple", "long", "kombi")
 ACTIONS = (
     "toggle", "on", "off", "open", "close", "stop", "full", "step", "dim_up", "dim_down", "dim_auto",
     "half", "pos_step", "hold_open", "hold_close",
@@ -14,6 +14,8 @@ ACTIONS_FOR_KIND = {
     "ch": ("toggle", "on", "off"),
     "rl": ("toggle", "open", "close", "stop", "half", "pos_step", "hold_open", "hold_close"),
     "dm": ("toggle", "on", "off", "full", "step", "dim_up", "dim_down", "dim_auto"),
+    # ent: beliebige Entity (z. B. Tasmota-Rollladen), module = entity_id
+    "ent": ("toggle", "open", "close", "stop", "half", "pos_step", "hold_open", "hold_close"),
 }
 # Dimmstufen: "step" ändert um diesen Anteil in Prozent, "dim_*" läuft beim Halten in dieser Schrittweite
 DIM_STEP_PCT = 10
@@ -45,8 +47,12 @@ def parse_event(payload: str) -> tuple[int, str] | None:
     return channel, mode
 
 
-def make_binding(channel: int, mode: str, action: str, targets: list[dict]) -> dict:
-    """Eine Verknüpfung. targets: [{"module": "relais16-kueche", "channel": 2, "kind": "ch"}]."""
+def make_binding(channel: int, mode: str, action: str, targets: list[dict], partner: int | None = None) -> dict:
+    """Eine Verknüpfung. targets: [{"module": "relais16-kueche", "channel": 2, "kind": "ch"}].
+
+    Kombi (mode "kombi"): zwei Taster gleichzeitig. channel und partner werden sortiert gespeichert,
+    so wie die Firmware das Paar meldet (kleiner Kanal zuerst).
+    """
     if mode not in MODES:
         raise ValueError(f"unbekannter Modus {mode}")
     if action not in ACTIONS:
@@ -54,7 +60,12 @@ def make_binding(channel: int, mode: str, action: str, targets: list[dict]) -> d
     for target in targets:
         if action not in ACTIONS_FOR_KIND.get(target["kind"], ()):
             raise ValueError(f"Aktion {action} passt nicht zu {target['kind']}")
-    return {"channel": channel, "mode": mode, "action": action, "targets": targets}
+    binding = {"channel": channel, "mode": mode, "action": action, "targets": targets}
+    if mode == "kombi":
+        if partner is None or partner == channel:
+            raise ValueError("Kombi braucht zwei verschiedene Taster")
+        binding["channel"], binding["partner"] = min(channel, partner), max(channel, partner)
+    return binding
 
 
 def action_for(channel: int, kind: str) -> str:
