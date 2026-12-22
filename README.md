@@ -102,7 +102,7 @@ For each input module the integration maintains one automation, for example `xtr
 
 - **Triggers:** the button's sensor (single press) or its event entity (double, triple, long).
 - **Actions:** one branch per button, using the matching Home Assistant service (`switch.toggle`, `cover.open_cover`, `lock.unlock`, ...).
-- **Aliases:** trigger = device name, action = target name and verb.
+- **Aliases:** trigger = device name, action = target name, verb and gesture, e.g. "Testlampe 1 dimmen lang".
 - **Category:** *xtreme house*, created if it does not exist yet.
 
 The automation is **only** written when you call the service:
