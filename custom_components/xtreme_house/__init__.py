@@ -12,7 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
 from .automations import plan_module_automation
-from .binding import DIM_ACTIONS, DIM_HOLD_STEP_PCT, DIM_STEP_PCT, make_binding, unique_id_for
+from .binding import DIM_ACTIONS, DIM_HALF_PCT, DIM_HOLD_STEP_PCT, DIM_STEP_PCT, make_binding, unique_id_for
 from .const import DOMAIN, SOURCE_DISCOVERY
 from .discovery import async_find_modules
 
@@ -121,11 +121,12 @@ def _call_for(entity_id: str, action: str) -> tuple[str, str, dict] | None:
 
 
 def _step_template(entity_id: str) -> str:
-    """Helligkeit in Prozent: aus -> Startwert, an -> ein Schritt heller (max. 100 %)."""
+    """Helligkeit in Prozent: aus -> Startwert; ab 50 % ein Schritt runter (min. 10 %), darunter einer hoch (max. 100 %)."""
+    pct = f"(state_attr('{entity_id}', 'brightness') | int(0)) * 100 / 255"
     return (
         f"{{{{ {DIM_STEP_PCT} if is_state('{entity_id}', 'off') else "
-        f"[((state_attr('{entity_id}', 'brightness') | int(0)) * 100 / 255 + {DIM_STEP_PCT}) | round(0) | int, 100]"
-        " | min }}"
+        f"([({pct} - {DIM_STEP_PCT}) | round(0) | int, {DIM_STEP_PCT}] | max if {pct} >= {DIM_HALF_PCT} "
+        f"else [({pct} + {DIM_STEP_PCT}) | round(0) | int, 100] | min) }}}}"
     )
 
 

@@ -15,6 +15,8 @@ ACTIONS_FOR_KIND = {
 # Dimmstufen: "step" ändert um diesen Anteil in Prozent, "dim_*" läuft beim Halten in dieser Schrittweite
 DIM_STEP_PCT = 10
 DIM_HOLD_STEP_PCT = 3
+# Ab dieser Helligkeit (Prozent) geht "step" runter, darunter hoch
+DIM_HALF_PCT = 50
 DIM_ACTIONS = ("dim_up", "dim_down")
 def parse_event(payload: str) -> tuple[int, str] | None:
     """Ereignis vom Taster lesen. Payload: {"ch": 3, "event_type": "single"} -> (3, "single")."""
