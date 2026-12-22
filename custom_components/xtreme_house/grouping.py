@@ -68,7 +68,8 @@ _STOPWORDS = {"licht", "der", "die", "das", "und", "im", "in", "am"}
 
 def _words(text: str) -> set[str]:
     cleaned = text.lower().replace("-", " ").replace("_", " ")
-    return {w for w in cleaned.split() if w and w not in _STOPWORDS}
+    # Reine Zahlen (Kanalnummern wie „1“) zählen nicht als Namensbezug
+    return {w for w in cleaned.split() if w and w not in _STOPWORDS and not w.isdigit()}
 
 
 def _same_word(a: str, b: str) -> bool:
