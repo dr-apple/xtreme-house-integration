@@ -62,8 +62,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         """Testbelegung in die Verknüpfungen des Eingangsmoduls schreiben und die Automation neu bauen."""
         for entry in hass.config_entries.async_entries(DOMAIN):
             if entry.unique_id == TEST_INPUT_UID:
+                # written leeren: die Testbelegung schreibt die Automation komplett neu
                 hass.config_entries.async_update_entry(
-                    entry, options={**entry.options, "bindings": _test_bindings()}
+                    entry, options={**entry.options, "bindings": _test_bindings(), "written": {}}
                 )
                 await async_sync_automations(hass, entry)
 
