@@ -12,11 +12,16 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
 from .automations import plan_module_automation
-from .binding import unique_id_for
+from .binding import DIM_ACTIONS, DIM_HOLD_STEP_PCT, DIM_STEP_PCT, make_binding, unique_id_for
 from .const import DOMAIN, SOURCE_DISCOVERY
 from .discovery import async_find_modules
 
 _LOGGER = logging.getLogger(__name__)
+
+# Testaufbau: Eingangsmodul, Relais-Modul und Dimmer-Modul (Kennungen aus der Entitätsregistrierung)
+TEST_INPUT_UID = "xh16io"
+TEST_RELAY_UID = "relais16-16-channel-relai"
+TEST_DIMMER_UID = "xhdc_60019466e2bf"
 
 # Plattformen, auf denen Kanal-Geräte der Relais-Firmware als Entität liegen können
 _CHANNEL_DOMAINS = ("switch", "light", "fan", "siren", "valve", "lock")
@@ -44,6 +49,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 await async_sync_automations(hass, entry)
 
     hass.services.async_register(DOMAIN, "sync_automations", _sync_service)
+
+    async def _test_service(_call: ServiceCall) -> None:
+        """Testbelegung in die Verknüpfungen des Eingangsmoduls schreiben und die Automation neu bauen."""
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            if entry.unique_id == TEST_INPUT_UID:
+                hass.config_entries.async_update_entry(
+                    entry, options={**entry.options, "bindings": _test_bindings()}
+                )
+                await async_sync_automations(hass, entry)
+
+    hass.services.async_register(DOMAIN, "test_belegung", _test_service)
     return True
 
 
@@ -104,18 +120,90 @@ def _call_for(entity_id: str, action: str) -> tuple[str, str, dict] | None:
     return (domain, services[action], {"entity_id": entity_id})
 
 
-def _service_for(hass: HomeAssistant, binding: dict) -> list[dict]:
-    """Dienstaufrufe einer Verknüpfung, für die Automation aufbereitet."""
+def _step_template(entity_id: str) -> str:
+    """Helligkeit in Prozent: aus -> Startwert, an -> ein Schritt heller (max. 100 %)."""
+    return (
+        f"{{{{ {DIM_STEP_PCT} if is_state('{entity_id}', 'off') else "
+        f"[((state_attr('{entity_id}', 'brightness') | int(0)) * 100 / 255 + {DIM_STEP_PCT}) | round(0) | int, 100]"
+        " | min }}"
+    )
+
+
+def _hold_dim(entity_id: str, held: str, action: str) -> dict:
+    """Dimmen, solange der Taster gehalten wird. Stoppt bei 0 bzw. 255 oder beim Loslassen."""
+    up = action == "dim_up"
+    bound = "< 255" if up else "> 0"
+    step = DIM_HOLD_STEP_PCT if up else -DIM_HOLD_STEP_PCT
+    return {
+        "repeat": {
+            "while": [
+                {"condition": "state", "entity_id": held, "state": "on"},
+                {
+                    "condition": "template",
+                    "value_template": f"{{{{ (state_attr('{entity_id}', 'brightness') | int(0)) {bound} }}}}",
+                },
+            ],
+            "sequence": [
+                {"action": "light.turn_on", "target": {"entity_id": entity_id}, "data": {"brightness_step_pct": step}},
+                {"delay": {"milliseconds": 300}},
+            ],
+        }
+    }
+
+
+def _entity_of(action: dict) -> str:
+    """Entität eines fertigen Aufrufs (auch innerhalb einer Wiederholung)."""
+    if "repeat" in action:
+        action = action["repeat"]["sequence"][0]
+    return (action.get("data") or action.get("target") or {}).get("entity_id", "")
+
+
+def _service_for(hass: HomeAssistant, binding: dict, held: str | None = None) -> list[dict]:
+    """Aufrufe einer Verknüpfung in HA-Form, für die Automation aufbereitet.
+
+    held: Taster-Sensor, solange gedrückt. Ohne ihn können Dimm-Aktionen nicht laufen.
+    """
     actions = []
+    action = binding["action"]
     for target in binding["targets"]:
         entity_id = _entity_for(hass, target["module"], target["channel"], target["kind"])
         if not entity_id:
             continue
-        call = _call_for(entity_id, binding["action"])
-        if call:
-            domain, name, data = call
-            actions.append({"service": f"{domain}.{name}", "data": data})
+        if action == "full":
+            actions.append({"action": "light.toggle", "data": {"entity_id": entity_id, "brightness_pct": 100}})
+        elif action == "step":
+            actions.append(
+                {"action": "light.turn_on", "data": {"entity_id": entity_id, "brightness_pct": _step_template(entity_id)}}
+            )
+        elif action in DIM_ACTIONS:
+            if held:
+                actions.append(_hold_dim(entity_id, held, action))
+        else:
+            call = _call_for(entity_id, action)
+            if call:
+                domain, name, data = call
+                actions.append({"action": f"{domain}.{name}", "data": data})
     return actions
+
+
+def _held_for(hass: HomeAssistant, entry_uid: str, channel: int) -> str | None:
+    """Taster-Sensor eines Eingangs (an, solange er gedrückt ist)."""
+    return er.async_get(hass).async_get_entity_id("binary_sensor", "mqtt", f"{entry_uid}_ch{channel:02d}")
+
+
+def _test_bindings() -> list[dict]:
+    """Testaufbau: Eingänge 1-8 schalten Relais 7-14, Eingänge 9-16 dimmen Testlampen 1-8."""
+    bindings = []
+    for channel in range(1, 9):
+        target = [{"module": TEST_RELAY_UID, "channel": channel + 6, "kind": "ch"}]
+        bindings.append(make_binding(channel, "single", "toggle", target))
+    for channel in range(9, 17):
+        target = [{"module": TEST_DIMMER_UID, "channel": channel - 8, "kind": "dm"}]
+        bindings.append(make_binding(channel, "single", "toggle", target))
+        bindings.append(make_binding(channel, "double", "full", target))
+        bindings.append(make_binding(channel, "triple", "step", target))
+        bindings.append(make_binding(channel, "long", "dim_up", target))
+    return bindings
 
 
 def _trigger_for(hass: HomeAssistant, entry_uid: str, channel: int, mode: str, multi: bool) -> dict | None:
@@ -205,15 +293,19 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry) -> Non
     multi_channels = {b["channel"] for b in bindings if b["mode"] != "single"}
     expected: dict[str, tuple[dict, dict]] = {}
     for binding in bindings:
-        trigger = _trigger_for(
-            hass, entry_uid, binding["channel"], binding["mode"], binding["channel"] in multi_channels
-        )
-        actions = _service_for(hass, binding)
+        held = _held_for(hass, entry_uid, binding["channel"])
+        if binding["action"] in DIM_ACTIONS:
+            trigger = {"platform": "state", "entity_id": held, "from": "off", "to": "on"} if held else None
+        else:
+            trigger = _trigger_for(
+                hass, entry_uid, binding["channel"], binding["mode"], binding["channel"] in multi_channels
+            )
+        actions = _service_for(hass, binding, held)
         if not (trigger and actions):
             continue
         tid = f"ch{binding['channel']:02d}_{binding['mode']}"
         if tid not in expected:
-            target = actions[0]["data"]["entity_id"]
+            target = _entity_of(actions[0])
             verb = _VERBS.get(binding["action"], binding["action"])
             trig = {**trigger, "id": tid}
             trig_alias = _device_name(hass, trigger["entity_id"])
@@ -225,7 +317,7 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry) -> Non
                 "alias": f"{_device_name(hass, target) or target} {verb}",
             }
             expected[tid] = (trig, branch)
-        expected[tid][1]["sequence"].extend({"action": a["service"], "data": a["data"]} for a in actions)
+        expected[tid][1]["sequence"].extend(actions)
     category_id = await _ensure_category(hass) if expected else None
     path = hass.config.path("automations.yaml")
     written = entry.options.get("written", {})

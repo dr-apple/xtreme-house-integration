@@ -1,3 +1,7 @@
+test_belegung:
+  name: Testbelegung
+  description: Ersetzt die Verknüpfungen des 16-Kanal-Eingangs durch den Testaufbau und schreibt die Automation neu.
+
 sync_automations:
   name: Automationen neu schreiben
   description: >-

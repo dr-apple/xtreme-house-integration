@@ -5,12 +5,17 @@ from __future__ import annotations
 import json
 
 MODES = ("single", "double", "triple", "long")
-ACTIONS = ("toggle", "on", "off", "open", "close", "stop")
-# Welche Aktionen zu welchem Ziel passen: ch = Schalter, rl = Rollladen
+ACTIONS = ("toggle", "on", "off", "open", "close", "stop", "full", "step", "dim_up", "dim_down")
+# Welche Aktionen zu welchem Ziel passen: ch = Schalter, rl = Rollladen, dm = Dimmer-Kanal
 ACTIONS_FOR_KIND = {
     "ch": ("toggle", "on", "off"),
     "rl": ("toggle", "open", "close", "stop"),
+    "dm": ("toggle", "on", "off", "full", "step", "dim_up", "dim_down"),
 }
+# Dimmstufen: "step" ändert um diesen Anteil in Prozent, "dim_*" läuft beim Halten in dieser Schrittweite
+DIM_STEP_PCT = 10
+DIM_HOLD_STEP_PCT = 3
+DIM_ACTIONS = ("dim_up", "dim_down")
 def parse_event(payload: str) -> tuple[int, str] | None:
     """Ereignis vom Taster lesen. Payload: {"ch": 3, "event_type": "single"} -> (3, "single")."""
     try:
@@ -55,7 +60,7 @@ def bindings_for(bindings: list[dict], channel: int, mode: str) -> list[dict]:
 
 def unique_id_for(module: str, channel: int, kind: str) -> str:
     """Eindeutige Kennung des Kanal-Geräts, wie die Relais-Firmware sie vergibt."""
-    suffix = "ch" if kind == "ch" else "rl"
+    suffix = {"rl": "rl"}.get(kind, "ch")
     return f"{module}_{suffix}{channel:02d}"
 
 
