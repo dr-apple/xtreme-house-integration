@@ -29,6 +29,26 @@ def _parse_target(value: str) -> dict:
     return {"module": module, "channel": int(channel), "kind": kind}
 
 
+def _target_text(module_name: str, channel) -> str:
+    """Kurzer Ziel-Text für die Übersicht: Modul · Kanal: Name (Raum)."""
+    return f"{module_name} · {channel.name}" + (f" ({channel.area})" if channel.area else "")
+
+
+def _overview_table(own, scope, options, current: dict | None = None) -> str:
+    """Markdown-Tabelle: Eingang links, vorgeschlagenes Ziel rechts, je Zeile eine Zuordnung."""
+    labels = {o.value if hasattr(o, "value") else o["value"]: (o.label if hasattr(o, "label") else o["label"]) for o in options}
+    lines = ["| Eingang | Ziel |", "| --- | --- |"]
+    for channel in own.channels:
+        if current and channel.number in current:
+            target = labels.get(current[channel.number], "–")
+        else:
+            suggestion = suggest_targets(channel.name, channel.area, scope)
+            target = labels.get(_target_value(suggestion[0][0], suggestion[0][1].number, suggestion[0][1].kind), "–") if suggestion else "–"
+        source = f"**{channel.number}** {channel.name}" + (f" ({channel.area})" if channel.area else "")
+        lines.append(f"| {source} | {target} |")
+    return "\n".join(lines)
+
+
 def _target_options(modules) -> list[SelectOptionDict]:
     return [
         SelectOptionDict(
@@ -172,11 +192,9 @@ class XtremeHouseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
 
         fields = {}
-        summary = []
         for channel in own.channels:
             suggestion = suggest_targets(channel.name, channel.area, scope)
             default = _target_value(*(suggestion[0][0], suggestion[0][1].number, suggestion[0][1].kind)) if suggestion else NONE
-            summary.append(f"Kanal {channel.number}: {channel.name}" + (f" ({channel.area})" if channel.area else ""))
             fields[vol.Optional(f"c{channel.number}", default=default)] = SelectSelector(
                 SelectSelectorConfig(
                     options=[SelectOptionDict(value=NONE, label="keine Zuordnung")] + options,
@@ -186,7 +204,7 @@ class XtremeHouseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="mapping",
             data_schema=vol.Schema(fields),
-            description_placeholders={"channels": "\n".join(summary)},
+            description_placeholders={"channels": _overview_table(own, scope, options)},
         )
 
     def _take(self, info: dict) -> None:
@@ -242,16 +260,12 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
             if is_simple(b)
         }
         fields = {}
-        summary = []
         for channel in own.channels:
             if channel.number in current:
                 default = current[channel.number]
             else:
                 suggestion = suggest_targets(channel.name, channel.area, scope)
                 default = _target_value(suggestion[0][0], suggestion[0][1].number, suggestion[0][1].kind) if suggestion else NONE
-            summary.append(
-                f"Kanal {channel.number}: {channel.name}" + (f" ({channel.area})" if channel.area else "")
-            )
             fields[vol.Optional(f"c{channel.number}", default=default)] = SelectSelector(
                 SelectSelectorConfig(
                     options=[SelectOptionDict(value=NONE, label="keine Zuordnung")] + _target_options(scope),
@@ -261,7 +275,7 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(
             step_id="mapping",
             data_schema=vol.Schema(fields),
-            description_placeholders={"channels": "\n".join(summary)},
+            description_placeholders={"channels": _overview_table(own, scope, _target_options(scope), current)},
         )
 
     async def async_step_add_channel(self, user_input: dict | None = None) -> FlowResult:

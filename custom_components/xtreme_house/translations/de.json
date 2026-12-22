@@ -18,21 +18,45 @@
       "setup_mode": {
         "title": "Konfiguration",
         "description": "Soll die vorhandene Konfiguration übernommen werden, oder ist das ein neues Gerät?",
-        "data": { "mode": "Vorgehen" }
+        "data": {
+          "mode": "Vorgehen"
+        }
       },
       "link_type": {
         "title": "Zuordnung",
         "description": "Soll das Modul 1:1 mit einem anderen Modul verknüpft werden, oder Kanal für Kanal über mehrere Module?",
-        "data": { "link": "Zuordnung" }
+        "data": {
+          "link": "Zuordnung"
+        }
       },
       "pair_target": {
         "title": "Zielmodul",
         "description": "Mit welchem Modul soll 1:1 verknüpft werden?",
-        "data": { "module": "Zielmodul" }
+        "data": {
+          "module": "Zielmodul"
+        }
       },
       "mapping": {
         "title": "Zuordnung der Eingänge",
-        "description": "Pro Eingangskanal das Ziel wählen. Vorschläge kommen nach Gerätename und Raum, nie nach Kanalnummer.\n\n{channels}"
+        "description": "Pro Eingangskanal das Ziel wählen. Vorschläge kommen nach Gerätename und Raum, nie nach Kanalnummer.\n\n{channels}",
+        "data": {
+          "c1": "Eingang 1",
+          "c2": "Eingang 2",
+          "c3": "Eingang 3",
+          "c4": "Eingang 4",
+          "c5": "Eingang 5",
+          "c6": "Eingang 6",
+          "c7": "Eingang 7",
+          "c8": "Eingang 8",
+          "c9": "Eingang 9",
+          "c10": "Eingang 10",
+          "c11": "Eingang 11",
+          "c12": "Eingang 12",
+          "c13": "Eingang 13",
+          "c14": "Eingang 14",
+          "c15": "Eingang 15",
+          "c16": "Eingang 16"
+        }
       }
     },
     "abort": {
@@ -55,7 +79,25 @@
       },
       "mapping": {
         "title": "Zuordnung der Eingänge",
-        "description": "Links der Eingangskanal, rechts das Ziel. Vorschläge nach Gerätename und Raum, nie nach Kanalnummer.\n\n{channels}"
+        "description": "Links der Eingangskanal, rechts das Ziel. Vorschläge nach Gerätename und Raum, nie nach Kanalnummer.\n\n{channels}",
+        "data": {
+          "c1": "Eingang 1",
+          "c2": "Eingang 2",
+          "c3": "Eingang 3",
+          "c4": "Eingang 4",
+          "c5": "Eingang 5",
+          "c6": "Eingang 6",
+          "c7": "Eingang 7",
+          "c8": "Eingang 8",
+          "c9": "Eingang 9",
+          "c10": "Eingang 10",
+          "c11": "Eingang 11",
+          "c12": "Eingang 12",
+          "c13": "Eingang 13",
+          "c14": "Eingang 14",
+          "c15": "Eingang 15",
+          "c16": "Eingang 16"
+        }
       },
       "add_channel": {
         "title": "Taster-Kanal",
