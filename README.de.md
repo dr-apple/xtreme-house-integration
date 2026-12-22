@@ -20,7 +20,8 @@ Die Integration findet beide Module über MQTT-Discovery, verknüpft jeden Taste
 - **Automatische Erkennung** von Eingangs- und Relaismodulen über MQTT.
 - **Verknüpfungen** im Optionen-Dialog: Kanal, Tastermodus, Aktion und Ziel.
 - **Tastermodi:** einzeln, doppelt, dreifach und lang (nur bei Kanälen mit mehreren Modi).
-- **Aktionen:** umschalten, einschalten, ausschalten, öffnen, schließen, stoppen. Rollläden und Tore nutzen öffnen/schließen, Schalter umschalten.
+- **Aktionen:** umschalten, einschalten, ausschalten, öffnen, schließen, stoppen, 50 % (Rollläden), Position ±10 % (Rollläden), Steuerung halten (Rollläden: solange gedrückt fahren, beim Loslassen stoppen) und Dimmen (Lichter: heller/dunkler, Halten dimmt in 3-%-Schritten). Rollläden und Tore nutzen öffnen/schließen, Schalter umschalten.
+- **Gesten je Taster:** einzeln, doppelt, dreifach und lang. Die Namen der Zweige in der Automation enden mit der Geste, z. B. „Rollladen 1 Position dreifach“.
 - **Eine Automation pro Eingangsmodul** mit sprechenden Namen („Lautsprecher umschalten“, „Rollladen 1 öffnen“) und der Kategorie *xtreme house*.
 - **Deine Änderungen bleiben:** Die Integration aktualisiert nur Teile, die sie selbst geschrieben hat. Alles, was du an der Automation geändert hast, bleibt erhalten, und du bekommst eine Meldung, wenn eine Änderung überschrieben worden wäre.
 
@@ -34,8 +35,8 @@ Die Integration findet beide Module über MQTT-Discovery, verknüpft jeden Taste
 
 - Home Assistant 2024.1 oder neuer
 - MQTT-Integration mit dem Broker, an dem die Module hängen
-- Firmware Eingangsmodul `xh16io` ab 0.1.13
-- Firmware Relaismodul `relais16` ab 0.1.21
+- Firmware Eingangsmodul `xh16io` ab 0.1.27 (Gesten einzeln, doppelt, dreifach, lang, Kombi)
+- Firmware Relaismodul `relais16` ab 0.1.28 (Rollladen-Position live)
 
 ## Installation
 
@@ -85,7 +86,7 @@ Alles, was die Integration nicht kennt (Dimmen, kombinierte Aktionen, Verzögeru
 
 ## Beispiel: lang halten zum Dimmen
 
-Die Integration kann keine Dimm-Aktionen anlegen. Du kannst sie selbst in der Automation ergänzen, der Sync lässt sie stehen.
+Die Integration kann Dimm-Aktionen für Lichter anlegen (Dimmen mit Halten, Helligkeit einstellen). Das Beispiel unten zeigt, wie du eine eigene Variante in der Automation baust. Der Sync lässt deine Änderungen stehen.
 
 - Auslöser: der Taster-Sensor wird `on` (Tastendruck).
 - Aktion: 0,5 s warten, dann in 3-%-Schritten dimmen, solange der Sensor `on` bleibt. Die Richtung ergibt sich aus der aktuellen Helligkeit: unter 50 % heller, sonst dunkler.

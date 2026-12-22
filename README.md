@@ -20,7 +20,8 @@ The integration finds both modules through MQTT discovery, lets you link every b
 - **Automatic discovery** of input and relay modules via MQTT.
 - **Bindings** in the options dialog: channel, press mode, action and target.
 - **Press modes:** single, double, triple and long press (multi-press channels only).
-- **Actions:** toggle, on, off, open, close, stop. Roller shutters and gates use open/close, switches use toggle.
+- **Actions:** toggle, on, off, open, close, stop, 50 % (shutters), position ±10 % (shutters), hold control (shutters: move while pressed, stop on release) and dimming (lights: brighter/darker, holding dims in 3 % steps). Roller shutters and gates use open/close, switches use toggle.
+- **Gestures per button:** single, double, triple and long press. The branch names in the automation end with the gesture, e.g. "Rollladen 1 Position dreifach".
 - **One automation per input module** with aliases ("Lautsprecher umschalten", "Rollladen 1 öffnen") and the category *xtreme house*.
 - **Your changes are kept:** The integration only updates parts it wrote itself. Anything you changed in the automation stays as it is, and you get a notification when a change would have been overwritten.
 
@@ -34,8 +35,8 @@ The integration finds both modules through MQTT discovery, lets you link every b
 
 - Home Assistant 2024.1 or newer
 - MQTT integration with a broker the modules are connected to
-- Input module firmware `xh16io` 0.1.13 or newer
-- Relay module firmware `relais16` 0.1.21 or newer
+- Input module firmware `xh16io` 0.1.27 or newer (gestures single, double, triple, long, combo)
+- Relay module firmware `relais16` 0.1.28 or newer (live shutter position)
 
 ## Installation
 
@@ -81,11 +82,11 @@ It is never changed on restart or when you save the options.
 | Part you deleted | Not added back |
 | Link removed in the integration | Part removed, unless you changed it |
 
-Use the automation editor for everything the integration does not know, such as dimming, combined actions or delays.
+Use the automation editor for everything the integration does not know, such as combined actions or delays.
 
 ## Example: hold to dim a light
 
-The integration cannot create dimming actions. You can add them yourself to the automation. The sync keeps them.
+The integration can create dimming actions for lights (dim with hold, set brightness). The example above shows how to build your own variant in the automation. The sync keeps your changes.
 
 - Trigger: the button's sensor turns `on` (press).
 - Action: wait 0.5 s, then dim in 3 % steps while the sensor stays `on`. The direction follows the current brightness: below 50 % brighter, otherwise darker.
