@@ -406,7 +406,8 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
             target = next((e for e in map(_entity_of, actions) if e), "")
             verb = _VERBS.get(binding["action"], binding["action"])
             trig = {**trigger, "id": tid}
-            trig_alias = _device_name(hass, trigger["entity_id"])
+            # MQTT-Auslöser (Kombi) haben keine entity_id
+            trig_alias = _device_name(hass, trigger["entity_id"]) if "entity_id" in trigger else None
             if trig_alias:
                 trig["alias"] = trig_alias
             branch = {
