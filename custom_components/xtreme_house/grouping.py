@@ -65,6 +65,15 @@ def group_devices(devices: Iterable[dict]) -> list[Module]:
     return sorted(modules.values(), key=lambda m: m.key)
 
 
+def real_channels(idents: list[str], cover_ids: set[str]) -> list[str]:
+    """Rollladen-Kennungen ohne Rollladen entfernen.
+
+    Die Relais-Firmware meldet die Laufzeit von Summer und Zeitschalter unter <kennung>_rlNN.
+    Das Gerät hat dann nur eine Zahl zum Einstellen und wäre in der Zielliste doppelt.
+    """
+    return [i for i in idents if not ((m := _CHANNEL_ID.match(i)) and m["kind"] == "rl") or i in cover_ids]
+
+
 def refresh_kinds(bindings: list[dict], modules: list[Module]) -> list[dict]:
     """Zielart gespeicherter Verknüpfungen angleichen: Dimmer-Kanäle waren bis 0.1.35 als Schalter gespeichert."""
     dimmers = {(m.key, c.number) for m in modules for c in m.channels if c.kind == "dm"}

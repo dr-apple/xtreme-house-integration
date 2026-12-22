@@ -12,7 +12,7 @@ from binding import (  # noqa: E402
     multi_channels,
     trigger_id_for,
 )
-from grouping import group_devices, refresh_kinds  # noqa: E402
+from grouping import group_devices, real_channels, refresh_kinds  # noqa: E402
 
 MAKER = "xtreme house"
 SHUTTER = [{"module": "m", "channel": 1, "kind": "rl"}]
@@ -41,6 +41,12 @@ class DimmerTest(unittest.TestCase):
         ]
         self.assertEqual([b["targets"][0]["kind"] for b in refresh_kinds(old, modules())], ["dm", "ch"])
         self.assertEqual(old[0]["targets"][0]["kind"], "ch")
+
+
+class RuntimeOnlyDeviceTest(unittest.TestCase):
+    def test_runtime_device_is_no_shutter(self):
+        idents = ["relais16", "relais16_ch15", "relais16_rl15", "relais16_rl01"]
+        self.assertEqual(real_channels(idents, {"relais16_rl01"}), ["relais16", "relais16_ch15", "relais16_rl01"])
 
 
 class KombiTest(unittest.TestCase):

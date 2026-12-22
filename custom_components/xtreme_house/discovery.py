@@ -13,7 +13,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .grouping import MANUFACTURER, Module, group_devices
+from .grouping import MANUFACTURER, Module, group_devices, real_channels
 
 # Entitäten eines Kanals, z. B. xh16io_ch04_single (Zu-Seite eines Tores)
 _CHANNEL_ENTITY = re.compile(r"^(?P<base>.+)_ch(?P<num>\d{2})_")
@@ -23,13 +23,15 @@ def async_find_modules(hass: HomeAssistant) -> list[Module]:
     """Alle xtreme-house-Module in Home Assistant, gruppiert nach Hauptgerät."""
     devreg = dr.async_get(hass)
     areareg = ar.async_get(hass)
+    entreg = er.async_get(hass)
+    cover_ids = {e.unique_id for e in entreg.entities.values() if e.domain == "cover" and e.platform == "mqtt"}
     devices: list[dict] = []
     # Neuere HA-Versionen liefern beim Durchlaufen die Geräte, ältere nur ihre IDs
     for item in devreg.devices:
         device = devreg.async_get(item) if isinstance(item, str) else item
         if device.manufacturer != MANUFACTURER:
             continue
-        mqtt_ids = [ident for domain, ident in device.identifiers if domain == "mqtt"]
+        mqtt_ids = real_channels([ident for domain, ident in device.identifiers if domain == "mqtt"], cover_ids)
         if not mqtt_ids:
             continue
         area = areareg.async_get_area(device.area_id) if device.area_id else None
@@ -45,7 +47,6 @@ def async_find_modules(hass: HomeAssistant) -> list[Module]:
 
     # Kanäle, die nur als Entität existieren (z. B. Zu-Seite ch04 ohne eigenes Gerät)
     present = {ident for d in devices for ident in d["identifiers"]}
-    entreg = er.async_get(hass)
     for entity in entreg.entities.values():
         if entity.platform != "mqtt" or not entity.unique_id or not entity.device_id:
             continue
