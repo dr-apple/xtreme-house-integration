@@ -12,10 +12,10 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
-from .binding import ACTIONS, MODES, action_for, make_binding
+from .binding import ACTIONS, HOLD_RUN_ACTIONS, MODES, action_for, make_binding
 from .const import DOMAIN
 from .discovery import async_find_modules
-from .grouping import suggest_targets
+from .grouping import refresh_kinds, suggest_targets
 
 NONE = "none"
 
@@ -224,9 +224,10 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
 
     _channel: int | None = None
     _mode: str | None = None
+    _partner: int | None = None
 
     def _bindings(self) -> list[dict]:
-        return list(self.config_entry.options.get("bindings", []))
+        return refresh_kinds(self.config_entry.options.get("bindings", []), async_find_modules(self.hass))
 
     async def async_step_init(self, user_input: dict | None = None) -> FlowResult:
         """Menü: hinzufügen oder entfernen."""
@@ -286,6 +287,9 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             self._channel = int(user_input["channel"])
             self._mode = user_input["mode"]
+            self._partner = None
+            if self._mode == "kombi":
+                return await self.async_step_partner()
             return await self.async_step_add_targets()
         schema = vol.Schema(
             {
@@ -304,18 +308,40 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
         )
         return self.async_show_form(step_id="add_channel", data_schema=schema)
 
+    async def async_step_partner(self, user_input: dict | None = None) -> FlowResult:
+        """Kombi: den zweiten Taster wählen."""
+        own = self._own_module()
+        others = [c for c in own.channels if c.number != self._channel] if own else []
+        if not others:
+            return self.async_abort(reason="no_channels")
+        if user_input is not None:
+            self._partner = int(user_input["partner"])
+            return await self.async_step_add_targets()
+        schema = vol.Schema(
+            {
+                vol.Required("partner"): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[SelectOptionDict(value=str(c.number), label=f"Kanal {c.number}: {c.name}") for c in others]
+                    )
+                )
+            }
+        )
+        return self.async_show_form(step_id="partner", data_schema=schema)
+
     async def async_step_add_targets(self, user_input: dict | None = None) -> FlowResult:
         """Ziele und Aktion wählen. Vorschläge nach Name und Raum sind vorausgewählt."""
         errors: dict[str, str] = {}
-        modules = async_find_modules(self.hass)
         own = self._own_module()
+        # Das eigene Eingangsmodul ist kein Ausgang
+        modules = [m for m in async_find_modules(self.hass) if m.key != own.key]
         source = next(c for c in own.channels if c.number == self._channel)
         if user_input is not None:
             targets = [_parse_target(v) for v in user_input["targets"]]
             try:
-                binding = make_binding(self._channel, self._mode, user_input["action"], targets)
+                binding = make_binding(self._channel, self._mode, user_input["action"], targets, self._partner)
             except ValueError:
-                errors["action"] = "action_mismatch"
+                hold_kombi = self._mode == "kombi" and user_input["action"] in HOLD_RUN_ACTIONS
+                errors["action"] = "kombi_hold" if hold_kombi else "action_mismatch"
             else:
                 bindings = self._bindings() + [binding]
                 return self.async_create_entry(title="", data={**self.config_entry.options, "bindings": bindings})
@@ -324,12 +350,15 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
             _target_value(key, ch.number, ch.kind)
             for key, ch in suggest_targets(source.name, source.area, modules)[:3]
         ]
+        if user_input is not None:
+            # Nach einem Fehler die Eingaben behalten
+            suggested = user_input["targets"]
         schema = vol.Schema(
             {
                 vol.Required("targets", default=suggested): SelectSelector(
                     SelectSelectorConfig(options=_target_options(modules), multiple=True, mode=SelectSelectorMode.DROPDOWN)
                 ),
-                vol.Required("action", default="toggle"): SelectSelector(
+                vol.Required("action", default=(user_input or {}).get("action", "toggle")): SelectSelector(
                     SelectSelectorConfig(
                         options=[SelectOptionDict(value=a, label=a) for a in ACTIONS],
                         mode=SelectSelectorMode.DROPDOWN,
@@ -369,4 +398,5 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
 
 def _describe(binding: dict) -> str:
     targets = ", ".join(f"{t['module']} Kanal {t['channel']}" for t in binding["targets"])
-    return f"Kanal {binding['channel']} {binding['mode']} -> {binding['action']}: {targets}"
+    partner = f" + {binding['partner']}" if "partner" in binding else ""
+    return f"Kanal {binding['channel']}{partner} {binding['mode']} -> {binding['action']}: {targets}"

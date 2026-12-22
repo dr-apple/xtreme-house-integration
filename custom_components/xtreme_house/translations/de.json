@@ -118,6 +118,12 @@
         "data": {
           "binding": "Verknüpfung"
         }
+      },
+      "partner": {
+        "title": "Zweiter Taster",
+        "data": {
+          "partner": "Zweiter Taster"
+        }
       }
     },
     "abort": {
@@ -125,7 +131,8 @@
       "no_bindings": "Noch keine Verknüpfungen."
     },
     "error": {
-      "action_mismatch": "Die Aktion passt nicht zu allen gewählten Ausgängen."
+      "action_mismatch": "Die Aktion passt nicht zu allen gewählten Ausgängen.",
+      "kombi_hold": "Kombi meldet kein Loslassen. Aktionen, die beim Halten laufen, gehen hier nicht."
     }
   }
 }

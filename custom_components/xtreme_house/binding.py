@@ -31,6 +31,8 @@ DIM_ACTIONS = ("dim_up", "dim_down", "dim_auto")
 COVER_HALF_POS = 50
 COVER_POS_STEP = 10
 HOLD_ACTIONS = ("hold_open", "hold_close")
+# Laufen nur, solange der Taster gehalten wird. Kombi meldet kein Loslassen
+HOLD_RUN_ACTIONS = (*DIM_ACTIONS, *HOLD_ACTIONS)
 # Sicherheitsgrenze, falls der Sensor beim Loslassen nicht meldet (Sekunden)
 COVER_HOLD_TIMEOUT_S = 60
 def parse_event(payload: str) -> tuple[int, str] | None:
@@ -64,6 +66,8 @@ def make_binding(channel: int, mode: str, action: str, targets: list[dict], part
     if mode == "kombi":
         if partner is None or partner == channel:
             raise ValueError("Kombi braucht zwei verschiedene Taster")
+        if action in HOLD_RUN_ACTIONS:
+            raise ValueError("Kombi kennt kein Halten")
         binding["channel"], binding["partner"] = min(channel, partner), max(channel, partner)
     return binding
 
@@ -77,6 +81,37 @@ def action_for(channel: int, kind: str) -> str:
     if kind == "rl":
         return "open" if channel % 2 else "close"
     return "toggle"
+
+
+def trigger_id_for(binding: dict) -> str:
+    """Auslöser-ID in der Automation. Bei Kombi mit beiden Tastern, sonst überschreiben sich Paare."""
+    if binding["mode"] == "kombi":
+        return f"ch{binding['channel']:02d}_{binding['partner']:02d}_kombi"
+    return f"ch{binding['channel']:02d}_{binding['mode']}"
+
+
+def kombi_trigger(entry_uid: str, a: int, b: int) -> dict:
+    """MQTT-Auslöser für ein Taster-Paar. Ohne payload würde er bei jeder Geste feuern."""
+    return {
+        "platform": "mqtt",
+        "topic": f"{entry_uid}/event",
+        "value_template": (
+            "{{ 'kombi' if value_json.event_type == 'kombi' "
+            f"and value_json.ch == {a} and value_json.ch2 == {b} else 'nein' }}}}"
+        ),
+        "payload": "kombi",
+    }
+
+
+def multi_channels(bindings: list[dict]) -> set[int]:
+    """Taster, bei denen "single" auf das Ereignis warten muss, weil noch eine andere Geste möglich ist."""
+    out: set[int] = set()
+    for b in bindings:
+        if b["mode"] != "single":
+            out.add(b["channel"])
+            if b["mode"] == "kombi":
+                out.add(b["partner"])
+    return out
 
 
 def bindings_for(bindings: list[dict], channel: int, mode: str) -> list[dict]:

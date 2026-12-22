@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from typing import Iterable
 
 MANUFACTURER = "xtreme house"
+# Modell der Kanal-Geräte des DC-Dimmers. Ihre Kennung endet wie bei Schaltern auf _chNN
+DIMMER_MODEL = "DC-Dimmer"
 
 # Kanal-Geräte: <kennung>_ch01 (Schalter) oder <kennung>_rl01 (Rollladen)
 _CHANNEL_ID = re.compile(r"^(?P<base>.+)_(?P<kind>ch|rl)(?P<num>\d{2})$")
@@ -22,7 +24,7 @@ class Channel:
     number: int
     name: str
     area: str | None
-    kind: str  # "ch" = Schalter, "rl" = Rollladen
+    kind: str  # "ch" = Schalter, "rl" = Rollladen, "dm" = Dimmer-Kanal
 
 
 @dataclass
@@ -49,9 +51,9 @@ def group_devices(devices: Iterable[dict]) -> list[Module]:
             if match:
                 key = match["base"]
                 module = modules.setdefault(key, Module(key, key, None, None))
-                module.channels.append(
-                    Channel(int(match["num"]), dev.get("name") or ident, dev.get("area"), match["kind"])
-                )
+                is_dimmer = match["kind"] == "ch" and (dev.get("model") or "").startswith(DIMMER_MODEL)
+                kind = "dm" if is_dimmer else match["kind"]
+                module.channels.append(Channel(int(match["num"]), dev.get("name") or ident, dev.get("area"), kind))
             else:
                 key = ident
                 module = modules.setdefault(key, Module(key, dev.get("name") or key, None, None))
@@ -61,6 +63,21 @@ def group_devices(devices: Iterable[dict]) -> list[Module]:
     for module in modules.values():
         module.channels.sort(key=lambda c: c.number)
     return sorted(modules.values(), key=lambda m: m.key)
+
+
+def refresh_kinds(bindings: list[dict], modules: list[Module]) -> list[dict]:
+    """Zielart gespeicherter Verknüpfungen angleichen: Dimmer-Kanäle waren bis 0.1.35 als Schalter gespeichert."""
+    dimmers = {(m.key, c.number) for m in modules for c in m.channels if c.kind == "dm"}
+    return [
+        {
+            **b,
+            "targets": [
+                {**t, "kind": "dm"} if t["kind"] == "ch" and (t["module"], t["channel"]) in dimmers else t
+                for t in b["targets"]
+            ],
+        }
+        for b in bindings
+    ]
 
 
 _STOPWORDS = {"licht", "der", "die", "das", "und", "im", "in", "am"}

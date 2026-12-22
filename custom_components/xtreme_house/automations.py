@@ -105,6 +105,9 @@ def normalize_trigger(trigger: dict | None) -> dict | None:
         "kind": trigger.get("trigger", trigger.get("platform")),
         "from": trigger.get("from"),
         "to": trigger.get("to"),
+        "topic": trigger.get("topic"),
+        "payload": trigger.get("payload"),
+        "value_template": trigger.get("value_template"),
         "entity_id": None if entity is None else sorted([entity] if isinstance(entity, str) else list(entity)),
     }
     return {k: v for k, v in out.items() if v is not None}

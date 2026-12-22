@@ -71,7 +71,7 @@ Einstellungen → Geräte & Dienste → **xtreme house** → Zahnrad bei **16 Ka
 | `double` | Zweimal kurz drücken |
 | `triple` | Dreimal kurz drücken |
 | `long` | Lang drücken |
-| `kombi` | Zwei Taster gleichzeitig. Im Dialog noch nicht nutzbar, weil sich der zweite Taster nicht wählen lässt |
+| `kombi` | Zwei Taster gleichzeitig drücken. Der Dialog fragt danach den zweiten Taster ab (ab 0.1.36) |
 
 ### Aktionen
 
@@ -93,7 +93,8 @@ Einstellungen → Geräte & Dienste → **xtreme house** → Zahnrad bei **16 Ka
 **Einschränkungen:**
 
 - `half` und `pos_step` brauchen einen Rollladen, der eine Position anfahren kann. Das Relaismodul kann das nicht.
-- `full`, `step` und die `dim_…`-Aktionen lehnt der Dialog zurzeit ab, weil er Dimmer-Kanäle als Schalter behandelt. `toggle`, `on` und `off` gehen. Dimmen baust du in der Automation, siehe [Beispiel](#beispiel-lang-halten-zum-dimmen).
+- `full`, `step` und die `dim_…`-Aktionen gelten nur für Kanäle des DC-Dimmers (im Dialog ab 0.1.36). Für andere Lampen baust du das Dimmen in der Automation, siehe [Beispiel](#beispiel-lang-halten-zum-dimmen).
+- `hold_…` und `dim_…` gehen nicht mit `kombi`, weil eine Kombi kein Loslassen meldet.
 
 ## Die Automation
 
@@ -101,7 +102,7 @@ Für jedes Eingangsmodul pflegt die Integration eine Automation, zum Beispiel `x
 
 - **Auslöser:** der Taster-Sensor (einzelner Druck) bzw. die Ereignis-Entität (doppelt, dreifach, lang).
 - **Aktionen:** ein Zweig pro Taster mit dem passenden Dienst (`switch.toggle`, `cover.open_cover`, `lock.unlock`, ...).
-- **Aliase:** Auslöser = Gerätename, Aktion = Zielname und Verb.
+- **Aliase:** Auslöser = Gerätename, Aktion = Zielname, Verb und Geste, z. B. „Testlampe 1 dimmen lang“.
 - **Kategorie:** *xtreme house*, wird angelegt, falls sie fehlt.
 
 Die Automation wird **nur** geschrieben, wenn du den Dienst aufrufst:
@@ -130,11 +131,11 @@ Die Aktionen einer angepassten Automation, die Namen der Optionen sind hier teil
 | Teil, das du gelöscht hast | Wird nicht wieder angelegt |
 | Verknüpfung in der Integration entfernt | Teil wird entfernt, solange du es nicht geändert hast |
 
-Alles, was die Integration nicht anlegen kann (Dimmen, kombinierte Aktionen, Verzögerungen), baust du im Automations-Editor ein.
+Alles, was die Integration nicht anlegen kann (Dimmen fremder Lampen, Verzögerungen, Bedingungen), baust du im Automations-Editor ein.
 
 ## Beispiel: lang halten zum Dimmen
 
-Dimmen ergänzt du selbst in der Automation, der Sync lässt deine Änderungen stehen:
+Für Kanäle des DC-Dimmers wählst du im Dialog `long` und `dim_auto`. Bei anderen Lampen ergänzt du das Dimmen selbst in der Automation, der Sync lässt deine Änderungen stehen:
 
 - Auslöser: der Taster-Sensor wird `on` (Tastendruck).
 - Aktion: 0,5 s warten, dann in 3-%-Schritten dimmen, solange der Sensor `on` bleibt. Die Richtung ergibt sich aus der aktuellen Helligkeit: unter 50 % heller, sonst dunkler.

@@ -71,7 +71,7 @@ The first menu entry assigns all 16 inputs at once, the last one removes a singl
 | `double` | Press twice quickly |
 | `triple` | Press three times quickly |
 | `long` | Long press |
-| `kombi` | Two buttons at once. Not usable in the dialog yet, because the second button cannot be chosen |
+| `kombi` | Press two buttons at once. The dialog then asks for the second button (from 0.1.36) |
 
 ### Actions
 
@@ -93,7 +93,8 @@ The first menu entry assigns all 16 inputs at once, the last one removes a singl
 **Limits:**
 
 - `half` and `pos_step` need a shutter that can move to a position. The relay module cannot do that.
-- The dialog currently rejects `full`, `step` and the `dim_…` actions, because it treats dimmer channels as switches. `toggle`, `on` and `off` work. Build dimming in the automation, see the [example](#example-hold-to-dim-a-light).
+- `full`, `step` and the `dim_…` actions only work with channels of the DC dimmer (in the dialog from 0.1.36). For other lights, build dimming in the automation, see the [example](#example-hold-to-dim-a-light).
+- `hold_…` and `dim_…` do not work with `kombi`, because a combo does not report a release.
 
 ## The automation
 
@@ -130,11 +131,11 @@ The actions of a customised automation, some option names were changed by hand h
 | Part you deleted | Not added back |
 | Link removed in the integration | Part removed, unless you changed it |
 
-Use the automation editor for everything the integration does not know, such as dimming, combined actions or delays.
+Use the automation editor for everything the integration does not know, such as dimming other lights, delays or conditions.
 
 ## Example: hold to dim a light
 
-Add dimming to the automation yourself, the sync keeps your changes:
+For channels of the DC dimmer, choose `long` and `dim_auto` in the dialog. For other lights, add dimming to the automation yourself, the sync keeps your changes:
 
 - Trigger: the button's sensor turns `on` (press).
 - Action: wait 0.5 s, then dim in 3 % steps while the sensor stays `on`. The direction follows the current brightness: below 50 % brighter, otherwise darker.

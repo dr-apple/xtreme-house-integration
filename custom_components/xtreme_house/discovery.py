@@ -24,7 +24,9 @@ def async_find_modules(hass: HomeAssistant) -> list[Module]:
     devreg = dr.async_get(hass)
     areareg = ar.async_get(hass)
     devices: list[dict] = []
-    for device in devreg.devices.values():
+    # Neuere HA-Versionen liefern beim Durchlaufen die Geräte, ältere nur ihre IDs
+    for item in devreg.devices:
+        device = devreg.async_get(item) if isinstance(item, str) else item
         if device.manufacturer != MANUFACTURER:
             continue
         mqtt_ids = [ident for domain, ident in device.identifiers if domain == "mqtt"]

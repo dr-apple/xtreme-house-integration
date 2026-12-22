@@ -11,7 +11,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
-from .automations import plan_module_automation
+from .automations import module_automation_id, plan_module_automation
 from .binding import (
     COVER_HALF_POS,
     COVER_HOLD_TIMEOUT_S,
@@ -23,7 +23,10 @@ from .binding import (
     DIM_HOLD_START_MS,
     DIM_HOLD_STEP_PCT,
     DIM_STEP_PCT,
+    kombi_trigger,
     make_binding,
+    multi_channels,
+    trigger_id_for,
     unique_id_for,
 )
 from .const import DOMAIN, SOURCE_DISCOVERY
@@ -374,7 +377,14 @@ _VERBS = {
     "pos_step": "Position",
     "hold_open": "Steuerung",
     "hold_close": "Steuerung",
+    "full": "an/aus",
+    "step": "Helligkeit",
+    "dim_up": "dimmen",
+    "dim_down": "dimmen",
+    "dim_auto": "dimmen",
 }
+# Geste am Ende des Alias, z. B. "Rollladen 1 Position dreifach"
+_GESTURES = {"double": " doppel", "triple": " dreifach", "long": " lang", "kombi": " kombi"}
 AUTOMATION_CATEGORY = "xtreme house"
 
 
@@ -395,13 +405,28 @@ async def _ensure_category(hass: HomeAssistant) -> str | None:
 
     try:
         registry = cr.async_get(hass)
-        for category in registry.async_list_categories("automation"):
+        for category in registry.async_list_categories(scope="automation"):
             if category.name == AUTOMATION_CATEGORY:
                 return category.category_id
-        return registry.async_create("automation", AUTOMATION_CATEGORY).category_id
+        return registry.async_create(scope="automation", name=AUTOMATION_CATEGORY).category_id
     except Exception:  # Kategorie ist nur Zierde: ohne sie trotzdem Automation schreiben
         _LOGGER.exception("Kategorie %s konnte nicht angelegt werden", AUTOMATION_CATEGORY)
         return None
+
+
+async def _assign_category(hass: HomeAssistant, entry_uid: str) -> None:
+    """Automation in die Kategorie einsortieren, sofern der Nutzer keine eigene gewählt hat.
+
+    Die Kategorie gehört in die Entitätsregistrierung, in automations.yaml ist sie nicht erlaubt.
+    """
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("automation", "automation", module_automation_id(entry_uid))
+    entity = registry.async_get(entity_id) if entity_id else None
+    if entity is None or entity.categories.get("automation"):
+        return
+    category_id = await _ensure_category(hass)
+    if category_id:
+        registry.async_update_entity(entity_id, categories={**entity.categories, "automation": category_id})
 
 
 async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force: bool = False) -> None:
@@ -412,7 +437,7 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
     """
     entry_uid = entry.unique_id or ""
     bindings = entry.options.get("bindings", [])
-    multi_channels = {b["channel"] for b in bindings if b["mode"] != "single"}
+    multi = multi_channels(bindings)
     expected: dict[str, tuple[dict, dict]] = {}
     for binding in bindings:
         held = _held_for(hass, entry_uid, binding["channel"])
@@ -420,20 +445,15 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
             trigger = {"platform": "state", "entity_id": held, "from": "off", "to": "on"} if held else None
         elif binding["mode"] == "kombi":
             # Firmware meldet das Paar auf dem Sammel-Topic <Eingang-UID>/event
-            a, b = binding["channel"], binding["partner"]
-            trigger = {
-                "platform": "mqtt",
-                "topic": f"{entry_uid}/event",
-                "value_template": f"{{{{ value_json.event_type == 'kombi' and value_json.ch == {a} and value_json.ch2 == {b} }}}}",
-            }
+            trigger = kombi_trigger(entry_uid, binding["channel"], binding["partner"])
         else:
             trigger = _trigger_for(
-                hass, entry_uid, binding["channel"], binding["mode"], binding["channel"] in multi_channels
+                hass, entry_uid, binding["channel"], binding["mode"], binding["channel"] in multi
             )
         actions = _service_for(hass, binding, held)
         if not (trigger and actions):
             continue
-        tid = f"ch{binding['channel']:02d}_{binding['mode']}"
+        tid = trigger_id_for(binding)
         if tid not in expected:
             # Ziel direkt aus der Verknüpfung: Aktionen können auch Auswahlen sein (ohne entity_id)
             target = next(
@@ -451,15 +471,14 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
             branch = {
                 "conditions": [{"condition": "trigger", "id": tid}],
                 "sequence": [],
-                "alias": f"{base} {verb}",
+                "alias": f"{base} {verb}{_GESTURES.get(binding['mode'], '')}",
             }
             expected[tid] = (trig, branch)
         expected[tid][1]["sequence"].extend(actions)
-    category_id = await _ensure_category(hass) if expected else None
     path = hass.config.path("automations.yaml")
     written = entry.options.get("written", {})
     new_written, conflicts = await hass.async_add_executor_job(
-        _write_automations, path, entry_uid, expected, written, entry.title or entry_uid, category_id, force
+        _write_automations, path, entry_uid, expected, written, entry.title or entry_uid, None, force
     )
     hass.config_entries.async_update_entry(entry, options={**entry.options, "written": new_written})
     if conflicts:
@@ -473,6 +492,8 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
             },
         )
     await hass.services.async_call("automation", "reload", blocking=True)
+    if expected:
+        await _assign_category(hass, entry_uid)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

@@ -27,6 +27,7 @@
       "init": {
         "title": "Taster links",
         "menu_options": {
+          "mapping": "Assign to other modules",
           "add_channel": "Add link",
           "remove": "Remove link"
         }
@@ -50,6 +51,34 @@
         "data": {
           "binding": "Link"
         }
+      },
+      "partner": {
+        "title": "Second button",
+        "data": {
+          "partner": "Second button"
+        }
+      },
+      "mapping": {
+        "title": "Assign inputs",
+        "description": "Input channel on the left, target on the right. Suggestions follow device name and room, never the channel number.\n\n{channels}",
+        "data": {
+          "c1": "Input 1",
+          "c2": "Input 2",
+          "c3": "Input 3",
+          "c4": "Input 4",
+          "c5": "Input 5",
+          "c6": "Input 6",
+          "c7": "Input 7",
+          "c8": "Input 8",
+          "c9": "Input 9",
+          "c10": "Input 10",
+          "c11": "Input 11",
+          "c12": "Input 12",
+          "c13": "Input 13",
+          "c14": "Input 14",
+          "c15": "Input 15",
+          "c16": "Input 16"
+        }
       }
     },
     "abort": {
@@ -57,7 +86,8 @@
       "no_bindings": "No links yet."
     },
     "error": {
-      "action_mismatch": "The action does not fit all selected outputs."
+      "action_mismatch": "The action does not fit all selected outputs.",
+      "kombi_hold": "A combo does not report a release, so actions that run while holding do not work here."
     }
   }
 }
