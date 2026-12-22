@@ -223,6 +223,20 @@ def _service_for(hass: HomeAssistant, binding: dict, held: str | None = None) ->
         entity_id = _entity_for(hass, target["module"], target["channel"], target["kind"])
         if not entity_id:
             continue
+        if entity_id.startswith("cover.") and action == "toggle":
+            # Rollladen: eindeutig statt toggle (toggle bricht beim Tasmota-Rollladen die Fahrt sofort ab)
+            actions.append(
+                {
+                    "choose": [
+                        {
+                            "conditions": [{"condition": "state", "entity_id": entity_id, "state": ["open", "opening"]}],
+                            "sequence": [{"action": "cover.close_cover", "target": {"entity_id": entity_id}}],
+                        }
+                    ],
+                    "default": [{"action": "cover.open_cover", "target": {"entity_id": entity_id}}],
+                }
+            )
+            continue
         if entity_id.startswith("cover.") and action in ("half", "pos_step", *HOLD_ACTIONS):
             if action == "half":
                 actions.append(
