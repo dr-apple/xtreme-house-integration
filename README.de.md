@@ -154,6 +154,10 @@ Für Kanäle des DC-Dimmers wählst du im Dialog `long` und `dim_auto`. Bei ande
 python3 -m unittest discover -s tests
 ```
 
+## Testmatrix
+
+Alle 100 Testfälle, die Belegung der Taster und die dabei gefundenen Fehler: [docs/testmatrix.md](docs/testmatrix.md).
+
 ## Verwandte Projekte
 
 - Firmware Eingangsmodul: `xtreme-house-16-channel-io`

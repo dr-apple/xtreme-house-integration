@@ -154,6 +154,10 @@ For channels of the DC dimmer, choose `long` and `dim_auto` in the dialog. For o
 python3 -m unittest discover -s tests
 ```
 
+## Test matrix
+
+All 100 test cases, the button assignment and the bugs found along the way: [docs/testmatrix.md](docs/testmatrix.md) (German).
+
 ## Related projects
 
 - Input module firmware: `xtreme-house-16-channel-io`
