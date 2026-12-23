@@ -8,6 +8,7 @@ from automations import normalize_trigger, plan_module_automation  # noqa: E402
 from binding import (  # noqa: E402
     HOLD_RUN_ACTIONS,
     event_trigger,
+    hold_dim,
     hold_start,
     join_holds,
     kombi_trigger,
@@ -131,6 +132,50 @@ class HoldTest(unittest.TestCase):
             join_holds([{"action": "x"}], start, [a, b]),
             [{"action": "x"}, *start, {"parallel": [{"sequence": a}, {"sequence": b}]}],
         )
+
+
+class HoldDimTest(unittest.TestCase):
+    def _dim(self, action, start):
+        """Ablauf bis zum Ende durchspielen, Taster bleibt gedrückt. Gibt den Verlauf der Helligkeit zurück."""
+        try:
+            from jinja2.nativetypes import NativeEnvironment
+        except ImportError:
+            self.skipTest("jinja2 fehlt")
+        light = {"b": start}
+        names = {}
+
+        def render(value):
+            if not isinstance(value, str):
+                return value
+            return NativeEnvironment().from_string(value).render(state_attr=lambda e, a: light["b"] or None, **names)
+
+        course = [start]
+        for part in hold_dim("light.x", "binary_sensor.a", action):
+            if "variables" in part:
+                names.update({k: render(v) for k, v in part["variables"].items()})
+                continue
+            loop = part["repeat"]
+            while render(loop["while"][1]["value_template"]) is True:
+                self.assertLess(len(course), 60, course)
+                step = render(loop["sequence"][0]["data"]["brightness_step_pct"])
+                light["b"] = min(255, max(0, light["b"] + round(step * 2.55)))
+                course.append(light["b"])
+        return course
+
+    def test_auto_keeps_direction(self):
+        for start, end in ((0, 255), (51, 255), (126, 255), (127, 0), (153, 0), (255, 0)):
+            course = self._dim("dim_auto", start)
+            self.assertEqual(course[-1], end)
+            self.assertEqual(course, sorted(course, reverse=end == 0))
+
+    def test_each_light_has_own_direction(self):
+        """Gleichzeitige Abläufe teilen sich in HA die Variablen, gleiche Namen würden sich überschreiben."""
+        names = {n for e in ("light.a", "light.b") for n in hold_dim(e, "binary_sensor.a", "dim_auto")[0]["variables"]}
+        self.assertEqual(len(names), 2)
+
+    def test_fixed_directions(self):
+        self.assertEqual(self._dim("dim_up", 200)[-1], 255)
+        self.assertEqual(self._dim("dim_down", 50)[-1], 0)
 
 
 class EventTriggerTest(unittest.TestCase):

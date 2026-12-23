@@ -26,7 +26,7 @@ DIM_HOLD_START_MS = 500
 KOMBI_WINDOW_S = 0.35
 # Ab dieser Helligkeit (Prozent) geht "step" runter, darunter hoch
 DIM_HALF_PCT = 50
-# Richtung bei dim_auto: unter dieser Helligkeit (0-255) hoch, sonst runter
+# Richtung bei dim_auto: Start unter dieser Helligkeit (0-255) hoch, sonst runter
 DIM_AUTO_SPLIT = 127
 DIM_ACTIONS = ("dim_up", "dim_down", "dim_auto")
 # Rollladen: Doppel = auf 50 %, Dreifach = 10-%-Schritte (wie Licht), Lang = fahren, solange gehalten
@@ -169,6 +169,41 @@ def hold_start(held: str, others: list[str]) -> list[dict]:
             }
         )
     return steps
+
+
+def hold_dim(entity_id: str, held: str, action: str) -> list[dict]:
+    """Dimmen, solange der Taster gehalten wird. Stoppt bei 0 bzw. 255 oder beim Loslassen.
+
+    dim_auto: unter DIM_AUTO_SPLIT hoch, sonst runter. Die Richtung wird einmal zu Beginn festgelegt und
+    gilt bis zum Loslassen, sonst würde die Lampe an der Grenze hin und her pendeln.
+    """
+    brightness = f"(state_attr('{entity_id}', 'brightness') | int(0))"
+    if action == "dim_auto":
+        # Eigener Name je Lampe: gleichzeitig laufende Halte-Aktionen teilen sich die Variablen
+        rising = "heller_" + entity_id.split(".", 1)[-1]
+        first = [{"variables": {rising: f"{{{{ {brightness} < {DIM_AUTO_SPLIT} }}}}"}}]
+        bound = f"{{% set b = {brightness} %}}{{{{ (b < 255) if {rising} else (b > 0) }}}}"
+        step = f"{{{{ {DIM_HOLD_STEP_PCT} if {rising} else -{DIM_HOLD_STEP_PCT} }}}}"
+    else:
+        first = []
+        up = action == "dim_up"
+        bound = f"{{{{ {brightness} {'< 255' if up else '> 0'} }}}}"
+        step = DIM_HOLD_STEP_PCT if up else -DIM_HOLD_STEP_PCT
+    return [
+        *first,
+        {
+            "repeat": {
+                "while": [
+                    {"condition": "state", "entity_id": held, "state": "on"},
+                    {"condition": "template", "value_template": bound},
+                ],
+                "sequence": [
+                    {"action": "light.turn_on", "target": {"entity_id": entity_id}, "data": {"brightness_step_pct": step}},
+                    {"delay": {"milliseconds": 300}},
+                ],
+            }
+        },
+    ]
 
 
 def join_holds(actions: list[dict], start: list[dict], holds: list[list[dict]]) -> list[dict]:

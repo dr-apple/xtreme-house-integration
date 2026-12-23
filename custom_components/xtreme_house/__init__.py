@@ -18,11 +18,10 @@ from .binding import (
     COVER_POS_STEP,
     DIM_ACTIONS,
     HOLD_ACTIONS,
-    DIM_AUTO_SPLIT,
     DIM_HALF_PCT,
-    DIM_HOLD_STEP_PCT,
     DIM_STEP_PCT,
     event_trigger,
+    hold_dim,
     hold_start,
     join_holds,
     kombi_trigger,
@@ -151,37 +150,6 @@ def _step_template(entity_id: str) -> str:
     )
 
 
-def _hold_dim(entity_id: str, held: str, action: str) -> list[dict]:
-    """Dimmen, solange der Taster gehalten wird. Stoppt bei 0 bzw. 255 oder beim Loslassen.
-
-    dim_auto: unter DIM_AUTO_SPLIT hoch, sonst runter (wie die frühere Automation).
-    """
-    brightness = f"(state_attr('{entity_id}', 'brightness') | int(0))"
-    if action == "dim_auto":
-        bound = (
-            f"{{% set b = {brightness} %}}{{{{ (b < 255) if b < {DIM_AUTO_SPLIT} else (b > 0) }}}}"
-        )
-        step = f"{{{{ {DIM_HOLD_STEP_PCT} if {brightness} < {DIM_AUTO_SPLIT} else -{DIM_HOLD_STEP_PCT} }}}}"
-    else:
-        up = action == "dim_up"
-        bound = f"{{{{ {brightness} {'< 255' if up else '> 0'} }}}}"
-        step = DIM_HOLD_STEP_PCT if up else -DIM_HOLD_STEP_PCT
-    return [
-        {
-            "repeat": {
-                "while": [
-                    {"condition": "state", "entity_id": held, "state": "on"},
-                    {"condition": "template", "value_template": bound},
-                ],
-                "sequence": [
-                    {"action": "light.turn_on", "target": {"entity_id": entity_id}, "data": {"brightness_step_pct": step}},
-                    {"delay": {"milliseconds": 300}},
-                ],
-            }
-        },
-    ]
-
-
 def _entity_of(action: dict) -> str:
     """Entität eines fertigen Aufrufs (auch innerhalb einer Wiederholung)."""
     if "repeat" in action:
@@ -294,7 +262,7 @@ def _service_for(
             )
         elif action in DIM_ACTIONS:
             if held:
-                holds.append(_hold_dim(entity_id, held, action))
+                holds.append(hold_dim(entity_id, held, action))
         else:
             call = _call_for(entity_id, action)
             if call:

@@ -88,7 +88,7 @@ Einstellungen → Geräte & Dienste → **xtreme house** → Zahnrad bei **16 Ka
 | `pos_step` | Rollladen | Ab 50 % um 10 % weiter zu, darunter um 10 % weiter auf |
 | `full` | Dimmer | Aus → 100 %, an → aus |
 | `step` | Dimmer | Aus → 10 %, ab 50 % um 10 % dunkler, darunter um 10 % heller |
-| `dim_up`, `dim_down`, `dim_auto` | Dimmer | Dimmt in 3-%-Schritten, solange der Taster gehalten wird. `dim_auto` wählt die Richtung nach der Helligkeit |
+| `dim_up`, `dim_down`, `dim_auto` | Dimmer | Dimmt in 3-%-Schritten, solange der Taster gehalten wird. `dim_auto` wählt die Richtung zu Beginn: unter 50 % heller, sonst dunkler. Sie bleibt bis zum Loslassen |
 
 **Einschränkungen:**
 
@@ -140,7 +140,7 @@ Alles, was die Integration nicht anlegen kann (Dimmen fremder Lampen, Verzögeru
 Für Kanäle des DC-Dimmers wählst du im Dialog `long` und `dim_auto`. Bei anderen Lampen ergänzt du das Dimmen selbst in der Automation, der Sync lässt deine Änderungen stehen:
 
 - Auslöser: der Taster-Sensor wird `on` (Tastendruck).
-- Aktion: 0,5 s warten, dann in 3-%-Schritten dimmen, solange der Sensor `on` bleibt. Die Richtung ergibt sich aus der aktuellen Helligkeit: unter 50 % heller, sonst dunkler.
+- Aktion: 0,5 s warten, dann in 3-%-Schritten dimmen, solange der Sensor `on` bleibt. Die Richtung legst du vor der Schleife in einer Variablen fest: unter 50 % heller, sonst dunkler. In der Schleife neu berechnet, pendelt die Lampe bei 50 %.
 
 ## Fehlerbehebung
 
