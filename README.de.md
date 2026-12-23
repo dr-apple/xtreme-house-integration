@@ -88,7 +88,7 @@ Einstellungen → Geräte & Dienste → **xtreme house** → Zahnrad bei **16 Ka
 | `pos_step` | Rollladen | Ab 50 % um 10 % weiter zu, darunter um 10 % weiter auf |
 | `full` | Dimmer | Aus → 100 %, an → aus |
 | `step` | Dimmer | Aus → 10 %, ab 50 % um 10 % dunkler, darunter um 10 % heller |
-| `dim_up`, `dim_down`, `dim_auto` | Dimmer | Dimmt in 3-%-Schritten, solange der Taster gehalten wird. `dim_auto` wählt die Richtung zu Beginn: unter 50 % heller, sonst dunkler. Sie bleibt bis zum Loslassen |
+| `dim_up`, `dim_down`, `dim_auto` | Dimmer | Dimmt, solange der Taster gehalten wird, 10 % je Sekunde. Der Dimmer fährt selbst, Home Assistant gibt nur Start und Stopp vor. `dim_auto` wählt die Richtung zu Beginn: unter 50 % heller, sonst dunkler. Sie bleibt bis zum Loslassen |
 
 **Einschränkungen:**
 

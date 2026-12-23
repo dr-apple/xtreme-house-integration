@@ -135,8 +135,8 @@ class HoldTest(unittest.TestCase):
 
 
 class HoldDimTest(unittest.TestCase):
-    def _dim(self, action, start):
-        """Ablauf bis zum Ende durchspielen, Taster bleibt gedrückt. Gibt den Verlauf der Helligkeit zurück."""
+    def _dim(self, action, start, hold_s):
+        """Ablauf mit einem gedachten Dimmer durchspielen, der Taster ist hold_s Sekunden gedrückt."""
         try:
             from jinja2.nativetypes import NativeEnvironment
         except ImportError:
@@ -145,37 +145,58 @@ class HoldDimTest(unittest.TestCase):
         names = {}
 
         def render(value):
-            if not isinstance(value, str):
+            if not isinstance(value, str) or "{{" not in value:
                 return value
             return NativeEnvironment().from_string(value).render(state_attr=lambda e, a: light["b"] or None, **names)
 
-        course = [start]
-        for part in hold_dim("light.x", "binary_sensor.a", action):
-            if "variables" in part:
-                names.update({k: render(v) for k, v in part["variables"].items()})
-                continue
-            loop = part["repeat"]
-            while render(loop["while"][1]["value_template"]) is True:
-                self.assertLess(len(course), 60, course)
-                step = render(loop["sequence"][0]["data"]["brightness_step_pct"])
-                light["b"] = min(255, max(0, light["b"] + round(step * 2.55)))
-                course.append(light["b"])
-        return course
+        steps = hold_dim("light.x", "binary_sensor.a", action)
+        if "if" in steps[0]:
+            if not light["b"]:
+                return 0
+            steps = steps[0]["then"]
+        variables, drive, wait, end = steps
+        # Reihenfolge wie in HA: spätere Variablen sehen die früheren
+        for key, value in variables["variables"].items():
+            names[key] = render(value)
+        goal, seconds = render(drive["data"]["brightness"]), render(drive["data"]["transition"])
+        timeout = render(wait["timeout"]["seconds"])
+        self.assertGreater(timeout, seconds)
+        share = min(1, hold_s / seconds) if seconds else 1
+        light["b"] = round(start + (goal - start) * share)
+        names["wait"] = {"completed": hold_s < timeout}
+        for branch in end["choose"]:
+            checks = [
+                render(c["value_template"]) if c["condition"] == "template" else light["b"] > 0
+                for c in branch["conditions"]
+            ]
+            if all(c is True for c in checks):
+                call = branch["sequence"][0]
+                light["b"] = 0 if call["action"] == "light.turn_off" else render(call["data"]["brightness"])
+                break
+        return light["b"]
 
-    def test_auto_keeps_direction(self):
-        for start, end in ((0, 255), (51, 255), (126, 255), (127, 0), (153, 0), (255, 0)):
-            course = self._dim("dim_auto", start)
-            self.assertEqual(course[-1], end)
-            self.assertEqual(course, sorted(course, reverse=end == 0))
+    def test_auto_passes_the_middle(self):
+        self.assertAlmostEqual(self._dim("dim_auto", 102, 4), 204, delta=2)  # 40 -> 80 %
+        self.assertAlmostEqual(self._dim("dim_auto", 153, 4), 51, delta=2)  # 60 -> 20 %
+
+    def test_same_speed_from_everywhere(self):
+        for start in (0, 25, 51, 100):
+            self.assertAlmostEqual(self._dim("dim_auto", start, 2) - start, 51, delta=2)
+
+    def test_until_the_end(self):
+        self.assertEqual(self._dim("dim_auto", 100, 30), 255)
+        self.assertEqual(self._dim("dim_auto", 200, 30), 0)
+        self.assertEqual(self._dim("dim_up", 200, 30), 255)
+        self.assertEqual(self._dim("dim_up", 255, 1), 255)
+        self.assertEqual(self._dim("dim_down", 50, 30), 0)
+
+    def test_down_leaves_dark_light_off(self):
+        self.assertEqual(self._dim("dim_down", 0, 2), 0)
 
     def test_each_light_has_own_direction(self):
         """Gleichzeitige Abläufe teilen sich in HA die Variablen, gleiche Namen würden sich überschreiben."""
         names = {n for e in ("light.a", "light.b") for n in hold_dim(e, "binary_sensor.a", "dim_auto")[0]["variables"]}
-        self.assertEqual(len(names), 2)
-
-    def test_fixed_directions(self):
-        self.assertEqual(self._dim("dim_up", 200)[-1], 255)
-        self.assertEqual(self._dim("dim_down", 50)[-1], 0)
+        self.assertEqual(len(names), 4)
 
 
 class EventTriggerTest(unittest.TestCase):

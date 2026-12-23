@@ -88,7 +88,7 @@ The first menu entry assigns all 16 inputs at once, the last one removes a singl
 | `pos_step` | Shutter | From 50 % up: 10 % further closed, below: 10 % further open |
 | `full` | Dimmer | Off → 100 %, on → off |
 | `step` | Dimmer | Off → 10 %, from 50 % up: 10 % darker, below: 10 % brighter |
-| `dim_up`, `dim_down`, `dim_auto` | Dimmer | Dims in 3 % steps while the button is held. `dim_auto` picks the direction at the start: below 50 % brighter, otherwise darker. It stays until release |
+| `dim_up`, `dim_down`, `dim_auto` | Dimmer | Dims while the button is held, 10 % per second. The dimmer runs the fade itself, Home Assistant only sends start and stop. `dim_auto` picks the direction at the start: below 50 % brighter, otherwise darker. It stays until release |
 
 **Limits:**
 

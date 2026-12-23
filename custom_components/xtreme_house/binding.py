@@ -17,9 +17,13 @@ ACTIONS_FOR_KIND = {
     # ent: beliebige Entity (z. B. Tasmota-Rollladen), module = entity_id
     "ent": ("toggle", "open", "close", "stop", "half", "pos_step", "hold_open", "hold_close"),
 }
-# Dimmstufen: "step" ändert um diesen Anteil in Prozent, "dim_*" läuft beim Halten in dieser Schrittweite
+# Dimmstufe: "step" ändert um diesen Anteil in Prozent
 DIM_STEP_PCT = 10
-DIM_HOLD_STEP_PCT = 3
+# Tempo beim Halten: der Dimmer fährt den ganzen Bereich (0-255) in dieser Zeit (Sekunden)
+DIM_HOLD_FULL_S = 10
+# Kleinste Helligkeit (0-255) beim Dunklerdimmen, danach geht die Lampe aus. Sie ist auch der Wert, mit dem
+# der Dimmer beim nächsten Einschalten wieder angeht
+DIM_HOLD_MIN = 8
 # Haltezeit, bevor Dimmen beginnt (ms)
 DIM_HOLD_START_MS = 500
 # Kombi-Fenster der Eingangs-Firmware (300 ms) mit etwas Reserve für die Übertragung (s)
@@ -172,38 +176,69 @@ def hold_start(held: str, others: list[str]) -> list[dict]:
 
 
 def hold_dim(entity_id: str, held: str, action: str) -> list[dict]:
-    """Dimmen, solange der Taster gehalten wird. Stoppt bei 0 bzw. 255 oder beim Loslassen.
+    """Dimmen, solange der Taster gehalten wird: der Dimmer fährt selbst, HA gibt nur Start und Stopp vor.
 
-    dim_auto: unter DIM_AUTO_SPLIT hoch, sonst runter. Die Richtung wird einmal zu Beginn festgelegt und
-    gilt bis zum Loslassen, sonst würde die Lampe an der Grenze hin und her pendeln.
+    Mit einzelnen Schritten aus HA hinge das Tempo davon ab, wie zügig HA gerade arbeitet.
+    dim_auto: unter DIM_AUTO_SPLIT hoch, sonst runter. Die Richtung gilt bis zum Loslassen.
     """
     brightness = f"(state_attr('{entity_id}', 'brightness') | int(0))"
-    if action == "dim_auto":
-        # Eigener Name je Lampe: gleichzeitig laufende Halte-Aktionen teilen sich die Variablen
-        rising = "heller_" + entity_id.split(".", 1)[-1]
-        first = [{"variables": {rising: f"{{{{ {brightness} < {DIM_AUTO_SPLIT} }}}}"}}]
-        bound = f"{{% set b = {brightness} %}}{{{{ (b < 255) if {rising} else (b > 0) }}}}"
-        step = f"{{{{ {DIM_HOLD_STEP_PCT} if {rising} else -{DIM_HOLD_STEP_PCT} }}}}"
-    else:
-        first = []
-        up = action == "dim_up"
-        bound = f"{{{{ {brightness} {'< 255' if up else '> 0'} }}}}"
-        step = DIM_HOLD_STEP_PCT if up else -DIM_HOLD_STEP_PCT
-    return [
-        *first,
+    # Eigener Name je Lampe: gleichzeitig laufende Halte-Aktionen teilen sich die Variablen
+    name = entity_id.split(".", 1)[-1]
+    rising, duration = f"heller_{name}", f"dauer_{name}"
+    direction = f"{{{{ {brightness} < {DIM_AUTO_SPLIT} }}}}" if action == "dim_auto" else action == "dim_up"
+    seconds = (
+        f"((255 - {brightness}) if {rising} else ([{brightness} - {DIM_HOLD_MIN}, 0] | max)) * {DIM_HOLD_FULL_S} / 255"
+    )
+    target = {"entity_id": entity_id}
+    steps = [
+        {"variables": {rising: direction, duration: f"{{{{ ({seconds}) | round(2) }}}}"}},
         {
-            "repeat": {
-                "while": [
-                    {"condition": "state", "entity_id": held, "state": "on"},
-                    {"condition": "template", "value_template": bound},
-                ],
-                "sequence": [
-                    {"action": "light.turn_on", "target": {"entity_id": entity_id}, "data": {"brightness_step_pct": step}},
-                    {"delay": {"milliseconds": 300}},
-                ],
-            }
+            "action": "light.turn_on",
+            "target": target,
+            "data": {
+                "brightness": f"{{{{ 255 if {rising} else {DIM_HOLD_MIN} }}}}",
+                "transition": f"{{{{ {duration} }}}}",
+            },
+        },
+        {
+            # Auch bei Ausfall des Eingangsmoduls (unavailable) stoppen
+            "wait_template": f"{{{{ not is_state('{held}', 'on') }}}}",
+            "timeout": {"seconds": f"{{{{ {duration} + 0.5 }}}}"},
+            "continue_on_timeout": True,
+        },
+        {
+            "choose": [
+                {
+                    # Losgelassen: auf der gerade gemeldeten Helligkeit stehen bleiben
+                    "conditions": [
+                        {"condition": "template", "value_template": "{{ wait.completed }}"},
+                        {"condition": "state", "entity_id": entity_id, "state": "on"},
+                    ],
+                    "sequence": [
+                        {
+                            "action": "light.turn_on",
+                            "target": target,
+                            "data": {"brightness": f"{{{{ [{brightness}, 1] | max }}}}", "transition": 0},
+                        }
+                    ],
+                },
+                {
+                    # Ganz unten angekommen und immer noch gehalten: aus
+                    "conditions": [
+                        {
+                            "condition": "template",
+                            "value_template": f"{{{{ not wait.completed and not {rising} }}}}",
+                        }
+                    ],
+                    "sequence": [{"action": "light.turn_off", "target": target, "data": {"transition": 0}}],
+                },
+            ]
         },
     ]
+    if action == "dim_down":
+        # Eine ausgeschaltete Lampe würde sonst angehen
+        return [{"if": [{"condition": "state", "entity_id": entity_id, "state": "on"}], "then": steps}]
+    return steps
 
 
 def join_holds(actions: list[dict], start: list[dict], holds: list[list[dict]]) -> list[dict]:

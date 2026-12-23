@@ -150,13 +150,6 @@ def _step_template(entity_id: str) -> str:
     )
 
 
-def _entity_of(action: dict) -> str:
-    """Entität eines fertigen Aufrufs (auch innerhalb einer Wiederholung)."""
-    if "repeat" in action:
-        action = action["repeat"]["sequence"][0]
-    return (action.get("data") or action.get("target") or {}).get("entity_id", "")
-
-
 def _cover_step_template(entity_id: str) -> str:
     """Rollladen-Position: ab 50 % ein Schritt zu (min. 0 %), darunter einer auf (max. 100 %)."""
     pos = f"(state_attr('{entity_id}', 'current_position') | int(0))"
