@@ -2,7 +2,7 @@
 
 100 Testfälle für das Zusammenspiel von Eingang, Relais, Dimmer und der Home-Assistant-Integration. Getestet wurde in einem Laboraufbau ohne angeschlossene Verbraucher.
 
-**Stand 23.12.2026:** 99 von 100 Fällen mit simulierten Tastendrücken bestanden, 47 von 100 zusätzlich mit echten Tastern. Alle gefundenen Fehler der Module und der Integration sind behoben. Offen sind einzelne Aussetzer von Home Assistant in der Testumgebung (letzte Zeile unter „Gefundene Fehler“).
+**Stand 23.12.2026:** 99 von 100 Fällen mit simulierten Tastendrücken bestanden, 74 von 100 zusätzlich mit echten Tastern. Alle gefundenen Fehler der Module und der Integration sind behoben. Offen sind einzelne Aussetzer von Home Assistant in der Testumgebung (letzte Zeile unter „Gefundene Fehler“).
 
 | Modul | Stand am Ende der Tests |
 |---|---|
@@ -67,21 +67,21 @@ K1 bis K16 sind die Kanäle des Eingangsmoduls.
 | Nr | Taster | Geste | Vorher | Erwartung | Simuliert | Echte Taster | Notiz |
 |---|---|---|---|---|---|---|---|
 | 1 | K1 | einzel | Rollladen 1 zu | Rollladen 1 fährt auf | OK | OK |  |
-| 2 | K1 | einzel | Rollladen 1 fährt zu | Richtung wechselt, fährt auf | OK |  |  |
-| 3 | K1 | einzel | Rollladen 1 ganz auf | Nichts passiert | OK |  | Behoben mit Relais-Firmware 0.1.34, nachgetestet am 23.12.2026 |
+| 2 | K1 | einzel | Rollladen 1 fährt zu | Richtung wechselt, fährt auf | OK | OK |  |
+| 3 | K1 | einzel | Rollladen 1 ganz auf | Nichts passiert | OK | OK | Behoben mit Relais-Firmware 0.1.34, nachgetestet am 23.12.2026 |
 | 4 | K1 | lang | Rollladen 1 zu | Fährt auf, solange gedrückt. Loslassen stoppt | OK | OK |  |
-| 5 | K1 | lang | Rollladen 1 steht dazwischen | Fährt zu, solange gedrückt. Loslassen stoppt | OK |  |  |
-| 6 | K1 | doppel | Alle drei Rollläden zu | Rollladen 1, Garagentor und Leinwand fahren gemeinsam auf | OK |  |  |
-| 7 | K1 | dreifach | Alle drei offen | Alle drei fahren gemeinsam zu | OK |  |  |
-| 8 | K2 | einzel | Rollladen 1 offen | Rollladen 1 fährt zu | OK |  |  |
+| 5 | K1 | lang | Rollladen 1 steht dazwischen | Fährt zu, solange gedrückt. Loslassen stoppt | OK | OK |  |
+| 6 | K1 | doppel | Alle drei Rollläden zu | Rollladen 1, Garagentor und Leinwand fahren gemeinsam auf | OK | OK |  |
+| 7 | K1 | dreifach | Alle drei offen | Alle drei fahren gemeinsam zu | OK | OK |  |
+| 8 | K2 | einzel | Rollladen 1 offen | Rollladen 1 fährt zu | OK | OK |  |
 | 9 | K2 | einzel | Rollladen 1 fährt auf | Richtung wechselt, fährt zu | OK | OK |  |
 | 10 | K3 | einzel | Garagentor zu | Garagentor fährt auf | OK | OK |  |
 | 11 | K3 | einzel | Garagentor fährt | Garagentor stoppt | OK | OK |  |
-| 12 | K3 | einzel | Garagentor ganz auf | Garagentor fährt zu | OK |  |  |
-| 13 | K3 | doppel | Garagentor zu | Garagentor fährt ganz auf | OK |  |  |
-| 14 | K3 | dreifach | Garagentor offen | Garagentor fährt ganz zu | OK |  |  |
-| 15 | K3 | lang | Garagentor offen | Fährt zu, solange gedrückt. Loslassen stoppt | OK |  |  |
-| 16 | K3 | lang bis zum Ende | Garagentor offen | Fährt zu und bleibt bei 0 % stehen | OK |  |  |
+| 12 | K3 | einzel | Garagentor ganz auf | Garagentor fährt zu | OK | OK |  |
+| 13 | K3 | doppel | Garagentor zu | Garagentor fährt ganz auf | OK | OK |  |
+| 14 | K3 | dreifach | Garagentor offen | Garagentor fährt ganz zu | OK | OK |  |
+| 15 | K3 | lang | Garagentor offen | Fährt zu, solange gedrückt. Loslassen stoppt | OK | OK |  |
+| 16 | K3 | lang bis zum Ende | Garagentor offen | Fährt zu und bleibt bei 0 % stehen | OK | OK |  |
 | 17 | K4 | einzel | Garagentor fährt | Garagentor stoppt | OK | OK |  |
 | 18 | K4 | einzel | Garagentor steht | Nichts passiert | OK | OK |  |
 | 19 | K5 | einzel | Leinwand zu | Leinwand fährt auf | OK | OK |  |
@@ -89,22 +89,22 @@ K1 bis K16 sind die Kanäle des Eingangsmoduls.
 | 21 | K5 | doppel | Leinwand offen | Leinwand fährt zu | OK | OK |  |
 | 22 | K5 | lang | Leinwand zu | Fährt auf, solange gedrückt. Loslassen stoppt | OK | OK |  |
 | 23 | K6 | einzel | Leinwand offen | Leinwand fährt zu | OK | OK |  |
-| 24 | K7 | einzel, 2 Mal nacheinander | E-Heizung aus | E-Heizung an, dann wieder aus | OK |  |  |
+| 24 | K7 | einzel, 2 Mal nacheinander | E-Heizung aus | E-Heizung an, dann wieder aus | OK | OK |  |
 | 25 | K7 | doppel | Steckdose und Pumpe aus | Beide an | OK | OK |  |
-| 26 | K7 | doppel | Steckdose und Pumpe an | Beide bleiben an | OK |  |  |
+| 26 | K7 | doppel | Steckdose und Pumpe an | Beide bleiben an | OK | OK |  |
 | 27 | K7 | dreifach | Steckdose und Pumpe an | Beide aus | OK | OK |  |
 | 28 | K7 | lang | Lautsprecher und Subwoofer aus | Beide schalten um, schon beim Halten nach 0,8 s | OK | OK | Im Vortest wurde nur der Subwoofer geprüft |
 | 29 | K8 | einzel, 2 Mal nacheinander | Ventilator aus | Ventilator an, dann wieder aus | OK | OK |  |
-| 30 | K8 | lang gedrückt | Ventilator aus | Zählt wie einzel: schaltet beim Loslassen um | OK |  |  |
-| 31 | K9 | einzel, 2 Mal nacheinander | Testlampe 1 aus | An mit letzter Helligkeit, dann aus | OK |  |  |
+| 30 | K8 | lang gedrückt | Ventilator aus | Zählt wie einzel: schaltet beim Loslassen um | OK | OK |  |
+| 31 | K9 | einzel, 2 Mal nacheinander | Testlampe 1 aus | An mit letzter Helligkeit, dann aus | OK | OK |  |
 | 32 | K9 | doppel | Testlampe 1 aus | An mit 100 % | OK | OK |  |
-| 33 | K9 | doppel | Testlampe 1 an | Aus | OK |  |  |
-| 34 | K9 | dreifach | Testlampe 1 aus | An mit 10 % | OK |  |  |
-| 35 | K9 | dreifach | Testlampe 1 unter 50 % | 10 % heller | OK |  |  |
+| 33 | K9 | doppel | Testlampe 1 an | Aus | OK | OK |  |
+| 34 | K9 | dreifach | Testlampe 1 aus | An mit 10 % | OK | OK |  |
+| 35 | K9 | dreifach | Testlampe 1 unter 50 % | 10 % heller | OK | OK |  |
 | 36 | K9 | dreifach | Testlampe 1 ab 50 % | 10 % dunkler | OK | OK |  |
-| 37 | K9 | lang | Testlampe 1 unter 50 % | Wird heller, Loslassen stoppt | OK |  |  |
+| 37 | K9 | lang | Testlampe 1 unter 50 % | Wird heller, Loslassen stoppt | OK | OK |  |
 | 38 | K9 | sehr lang (14 s) | Testlampe 1 bei 10 % | Wird heller und bleibt bei etwa 50 % stehen | OK |  | So programmiert: unter 50 % hoch, darüber runter |
-| 39 | K10 | einzel, 2 Mal nacheinander | Testlampe 2 aus | An, bleibt beim zweiten Mal an | OK |  |  |
+| 39 | K10 | einzel, 2 Mal nacheinander | Testlampe 2 aus | An, bleibt beim zweiten Mal an | OK | OK |  |
 | 40 | K10 | doppel, 2 Mal nacheinander | Testlampe 2 an | Aus, bleibt beim zweiten Mal aus | OK |  |  |
 | 41 | K10 | dreifach | Testlampe 2 unter 50 % | 10 % heller | OK | OK |  |
 | 42 | K10 | lang | Testlampe 2 an | Wird nur heller, höchstens 100 % | OK | OK |  |
@@ -124,7 +124,7 @@ K1 bis K16 sind die Kanäle des Eingangsmoduls.
 | 56 | K13 | dreifach | Testlampe 5 und 6 bei 100 % | Beide 90 % | OK | OK |  |
 | 57 | K13 | lang | Testlampe 5 und 6 bei 90 % | Beide werden gleichzeitig dunkler | OK | OK | Behoben mit Integration 0.1.38, nachgetestet am 23.12.2026 |
 | 58 | K14 | einzel, 2 Mal nacheinander | Testlampe 7 aus | An, dann aus | OK | OK |  |
-| 59 | K14 | drücken und halten | Testlampe 7 aus | Schaltet sofort beim Drücken, nicht erst beim Loslassen | OK |  |  |
+| 59 | K14 | drücken und halten | Testlampe 7 aus | Schaltet sofort beim Drücken, nicht erst beim Loslassen | OK | OK |  |
 | 60 | K14 | doppel | Testlampe 7 aus | An und gleich wieder aus (nur einzel belegt) | OK | OK |  |
 | 61 | K15 | einzel, 2 Mal nacheinander | Testlampe 8 und Lautsprecher aus | Beide an, dann beide aus | OK | OK | Dimmer und Relais mit einem Taster |
 | 62 | K15 | einzel | Nur Testlampe 8 an | Lampe geht aus, Lautsprecher geht an (jeder schaltet für sich um) | OK |  |  |
@@ -136,21 +136,21 @@ K1 bis K16 sind die Kanäle des Eingangsmoduls.
 | 68 | K16 | doppel | Alles aus | Alle 8 Lampen und 6 Relais an (E-Heizung, Ventilator, Steckdose, Pumpe, Lautsprecher, Subwoofer) | OK | OK |  |
 | 69 | K16 | dreifach | Alles an | Alle 8 Lampen und 6 Relais aus | OK | OK |  |
 | 70 | K16 | lang | Tür verriegelt | Tür entriegelt und bleibt entriegelt | OK | OK |  |
-| 71 | K1 + K2 | kombi | Rollläden fahren | Alle drei Rollläden stoppen | OK |  | Mit echten Tastern stoppte Rollladen 1. Die anderen beiden fuhren dabei nicht |
+| 71 | K1 + K2 | kombi | Rollläden fahren | Alle drei Rollläden stoppen | OK | OK | Mit echten Tastern geprüft: alle drei stoppten während der Fahrt |
 | 72 | K3 + K4 | kombi | Ventil zu | Ventil öffnet, Garagentor bleibt stehen | OK | OK |  |
 | 73 | K5 + K6 | kombi | Ventil offen | Ventil schließt, Leinwand bleibt stehen | OK | OK |  |
 | 74 | K7 + K8 | kombi, 2 Mal nacheinander | Sirene aus | Sirene an, dann aus. E-Heizung und Ventilator bleiben, wie sie sind | OK | OK | Behoben mit Relais-Firmware 0.1.33, nachgetestet am 23.12.2026 |
 | 75 | K8 + K9 | kombi | Ventilator und Testlampe 1 aus | Beide an | OK | OK | Dimmer und Relais |
 | 76 | K11 + K12 | kombi | Tür entriegelt | Tür verriegelt, Testlampe 3 und 4 bleiben aus | OK | OK |  |
 | 77 | K15 + K16 | kombi | Summer aus | Summer 3 s an, sonst schaltet nichts | OK | OK |  |
-| 78 | K9 + K10 | kombi, kurz | Lampen aus | Nichts passiert (nicht belegt) | OK |  |  |
-| 79 | K5 + K6 | kombi, über 1 s gehalten | Leinwand offen | Nur das Ventil schaltet, Leinwand bleibt stehen | OK |  | Behoben mit Integration 0.1.38, nachgetestet am 23.12.2026 |
-| 80 | K9 + K10 | über 1 s zusammen gehalten | Lampen aus | Lampen bleiben aus | OK |  | Behoben mit Integration 0.1.38, nachgetestet am 23.12.2026 |
+| 78 | K9 + K10 | kombi, kurz | Lampen aus | Nichts passiert (nicht belegt) | OK | OK |  |
+| 79 | K5 + K6 | kombi, über 1 s gehalten | Leinwand offen | Nur das Ventil schaltet, Leinwand bleibt stehen | OK | OK | Behoben mit Integration 0.1.38, nachgetestet am 23.12.2026 |
+| 80 | K9 + K10 | über 1 s zusammen gehalten | Lampen aus | Lampen bleiben aus | OK | OK | Behoben mit Integration 0.1.38, nachgetestet am 23.12.2026 |
 | 81 | K8, dann K9 | mit 1 s Abstand | Beide aus | Zählt als zwei einzelne Drücke: Ventilator und Testlampe 1 an | OK |  |  |
-| 82 | K9 | 2 Klicks mit 1 s Pause | Testlampe 1 aus | Zählt als 2 Mal einzel: an, dann aus | OK |  |  |
+| 82 | K9 | 2 Klicks mit 1 s Pause | Testlampe 1 aus | Zählt als 2 Mal einzel: an, dann aus | OK | OK |  |
 | 83 | K9 | 4 schnelle Klicks | Testlampe 1 aus | Zählt wie dreifach | OK |  |  |
 | 84 | K9 | ca. 0,7 s halten | Testlampe 1 aus | Dimmt kurz an und schaltet beim Loslassen zusätzlich um (Grenze zu lang: 0,8 s) | OK |  | Grenzfall: im Vortest war die Lampe danach aus |
-| 85 | K3 und K5 | nacheinander, beide fahren | Garagentor und Leinwand zu | Beide fahren unabhängig | OK |  |  |
+| 85 | K3 und K5 | nacheinander, beide fahren | Garagentor und Leinwand zu | Beide fahren unabhängig | OK | OK |  |
 | 86 | K9 und K10 | nacheinander lang halten | Beide Lampen an | Beide dimmen gleichzeitig und unabhängig | OK |  |  |
 | 87 | Home Assistant | Rollladen 1 in der App auf, dann K2 | Rollladen 1 zu | K2 übernimmt, Rollladen 1 fährt zu | OK |  |  |
 | 88 | Home Assistant | Testlampe 1 in der App auf 30 %, dann K9 dreifach | beliebig | 40 % | OK |  |  |
@@ -184,4 +184,4 @@ K1 bis K16 sind die Kanäle des Eingangsmoduls.
 | Dimmen durch Halten ist mal schneller, mal langsamer | nicht belegt | Home Assistant schickte jeden Dimmschritt einzeln. Stockt es, fallen Schritte aus | Integration | Behoben in Integration 0.1.41 |
 | Taster zwischen 0,5 und 0,8 s gehalten: Lampe dimmt kurz und schaltet dann um | nicht belegt | Die Automation beginnt nach 0,5 s mit dem Dimmen, der Eingang wertet bis 0,8 s noch als einfachen Klick | Integration | Behoben in Integration 0.1.42 |
 | Rollladen kurz nach dem Losfahren gestoppt: Home Assistant zeigt „geschlossen“ statt „offen“ | nicht belegt | Das Relaismodul meldete den Zustand vor der neuen Position | Relais-Firmware | Behoben in Relais 0.1.35 |
-| Tastendruck wirkt in Lastphasen verspätet, einmal bis etwa 20 s | nicht belegt | Der Name einer Anzeige in Home Assistant wechselte etwa alle 25 s. Jedes Mal schrieb Home Assistant die ganze Entitätsliste neu | Home Assistant der Testumgebung, nicht xtreme house | Teilweise behoben am 23.12.2026: ein Hauptverursacher ist weg. Lange Aussetzer kommen noch vor, zuletzt am 23.12.2026 um 18:32 Uhr für 23 s. Der Verursacher wird gesucht |
+| Tastendruck wirkt in Lastphasen verspätet, einmal bis etwa 20 s | nicht belegt | Der Name einer Anzeige in Home Assistant wechselte etwa alle 25 s. Jedes Mal schrieb Home Assistant die ganze Entitätsliste neu | Home Assistant der Testumgebung, nicht xtreme house | Teilweise behoben am 23.12.2026. Zwei weitere Ursachen gefunden, noch offen: Eine andere Integration hält Home Assistant alle 30 min für rund 25 s an, und zeitweise ist der Arbeitsspeicher voll |
