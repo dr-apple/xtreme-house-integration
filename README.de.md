@@ -22,6 +22,7 @@ Die Integration findet beide Module über MQTT-Discovery, verknüpft jeden Taste
 - **Tastermodi:** einzeln, doppelt, dreifach und lang (nur bei Kanälen mit mehreren Modi).
 - **Aktionen:** schalten, Rollläden fahren und stoppen, Rollläden fahren, solange der Taster gehalten wird. Alle Aktionen stehen [unten in der Tabelle](#aktionen).
 - **Eine Automation pro Eingangsmodul** mit sprechenden Namen („Lautsprecher umschalten“, „Rollladen 1 öffnen“) und der Kategorie *xtreme house*.
+- **Firmware-Updates** für alle Module direkt in Home Assistant, siehe [unten](#firmware-updates).
 - **Deine Änderungen bleiben:** Die Integration aktualisiert nur Teile, die sie selbst geschrieben hat. Alles, was du an der Automation geändert hast, bleibt erhalten, und du bekommst eine Meldung, wenn eine Änderung überschrieben worden wäre.
 
 ## Screenshots
@@ -32,7 +33,7 @@ Die Integration mit beiden Modulen und einem neu gefundenen DC-Dimmer:
 
 ## Voraussetzungen
 
-- Home Assistant 2024.1 oder neuer
+- Home Assistant 2025.8 oder neuer
 - MQTT-Integration mit dem Broker, an dem die Module hängen
 - Firmware Eingangsmodul `xh16io` ab 0.1.13, getestet mit 0.1.27
 - Firmware Relaismodul `relais16` ab 0.1.21, getestet mit 0.1.28
@@ -135,6 +136,17 @@ Die Aktionen einer angepassten Automation, die Namen der Optionen sind hier teil
 
 Alles, was die Integration nicht anlegen kann (Dimmen fremder Lampen, Verzögerungen, Bedingungen), baust du im Automations-Editor ein.
 
+## Firmware-Updates
+
+Ab 0.1.43 kümmert sich die Integration um die Firmware der Module. Jedes hinzugefügte Modul bekommt an seinem Gerät die Entität *Firmware*. Gibt es auf GitHub ein neues Release, meldet Home Assistant das Update, und du installierst es dort mit einem Klick.
+
+- Die Integration fragt GitHub alle 6 Stunden ab. Versionshinweise stehen im Update-Dialog.
+- Vor dem Upload prüft sie Größe und Prüfsumme der Datei, danach wartet sie, bis sich das Modul mit der neuen Version meldet.
+- Module mit älterer Firmware (Eingang vor 0.1.34, Relais vor 0.1.36, Dimmer vor 0.2.23) startet sie vor dem Update einmal neu. Dort konnte ein abgebrochener Upload die Firmware beschädigen.
+- Der DC-Dimmer meldet seine IP-Adresse ab Firmware 0.2.24. Mit älterer Firmware zeigt Home Assistant Updates nur an, installieren kannst du sie über die Weboberfläche des Dimmers.
+- Ist die Weboberfläche eines Moduls mit einem Passwort geschützt, trägst du es über das Zahnrad des Moduls unter *Passwort der Weboberfläche* ein.
+- Die bisherige Firmware-Anzeige, die Eingang und Relais selbst anlegen, schaltet die Integration einmalig ab, damit nichts doppelt erscheint. Entfernst du das Modul aus der Integration, kommt sie zurück.
+
 ## Beispiel: lang halten zum Dimmen
 
 Für Kanäle des DC-Dimmers wählst du im Dialog `long` und `dim_auto`. Bei anderen Lampen ergänzt du das Dimmen selbst in der Automation, der Sync lässt deine Änderungen stehen:
@@ -152,6 +164,10 @@ Für Kanäle des DC-Dimmers wählst du im Dialog `long` und `dim_auto`. Bei ande
 
 ```bash
 python3 -m unittest discover -s tests
+
+# mit Home Assistant und nachgebildetem Modul
+pip install pytest-homeassistant-custom-component paho-mqtt
+pytest tests/ha --asyncio-mode=auto
 ```
 
 ## Testmatrix

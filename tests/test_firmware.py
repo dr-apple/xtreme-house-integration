@@ -1,0 +1,77 @@
+"""Tests ohne Home Assistant: python3 -m unittest discover -s tests"""
+
+import hashlib
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "xtreme_house"))
+
+from firmware import (  # noqa: E402
+    BOUNDARY, Release, has_inputs, image_error, multipart, needs_restart, parse_release, parse_state, repo_for, version_tuple,
+)
+
+REPO = "dr-apple/xtreme-house-dc-dimmer"
+URL = f"https://github.com/{REPO}/releases/download/v0.2.24/xhdc-0.2.24.bin"
+
+
+class FirmwareTest(unittest.TestCase):
+    def test_repo_and_inputs(self):
+        for key, name, inputs in (
+            ("xh16io", "16-channel-io", True), ("xh16io-flur", "16-channel-io", True),
+            ("relais16-16-channel-relai", "16-channel-relay", False), ("xhdc_60019466e2bf", "dc-dimmer", False),
+            ("xh25-bad", "2.5", True),
+        ):
+            self.assertEqual(repo_for(key), f"dr-apple/xtreme-house-{name}")
+            self.assertEqual(has_inputs(key), inputs)
+        self.assertIsNone(repo_for("xh16iox"))
+        self.assertIsNone(repo_for(""))
+
+    def test_versions(self):
+        self.assertEqual(version_tuple("v0.1.34"), (0, 1, 34))
+        self.assertEqual(version_tuple("abc"), ())
+        self.assertLess(version_tuple("0.1.9"), version_tuple("0.1.10"))
+
+    def test_needs_restart(self):
+        self.assertTrue(needs_restart("xh16io", "0.1.33"))
+        self.assertFalse(needs_restart("xh16io", "0.1.34"))
+        self.assertTrue(needs_restart("relais16-x", "0.1.35"))
+        self.assertFalse(needs_restart("xhdc_1", "0.2.23"))
+        self.assertTrue(needs_restart("xhdc_1", None))
+
+    def test_state(self):
+        good = '{"installed_version":"0.1.34","latest_version":"0.1.34","ip":"192.168.0.97"}'
+        self.assertEqual(parse_state(good), {"installed_version": "0.1.34", "latest_version": "0.1.34", "ip": "192.168.0.97"})
+        for ip in ("8.8.8.8", "evil.example", "127.0.0.1", "0.0.0.0", "192.168.0.1/x", ""):
+            self.assertNotIn("ip", parse_state(good.replace("192.168.0.97", ip)))
+        for bad in ("", "kaputt", "[]", "null"):
+            self.assertEqual(parse_state(bad), {})
+
+    def test_release(self):
+        data = {"tag_name": "v0.2.24", "body": "Neu", "assets": [
+            {"name": "liesmich.txt", "browser_download_url": URL + ".txt"},
+            {"name": "xhdc-0.2.24.bin", "browser_download_url": URL, "digest": "sha256:ab"}]}
+        release = parse_release(REPO, data)
+        self.assertEqual((release.version, release.url, release.notes, release.sha256), ("0.2.24", URL, "Neu", "ab"))
+        self.assertIsNone(parse_release(REPO, {**data, "assets": []}))
+        self.assertIsNone(parse_release("dr-apple/anderes", data))
+        self.assertIsNone(parse_release(REPO, {**data, "tag_name": "test"}))
+
+    def test_image(self):
+        image = b"\xe9" + bytes(200_000)
+        release = Release("1.0.0", URL, "", "", hashlib.sha256(image).hexdigest())
+        self.assertIsNone(image_error(image, release))
+        self.assertIsNotNone(image_error(image[:-1], release))
+        self.assertIsNotNone(image_error(b"\x00" + image[1:], release))
+        self.assertIsNotNone(image_error(image[:50_000], release))
+        self.assertIsNotNone(image_error(image * 6, release))
+
+    def test_multipart(self):
+        body = multipart(b"\xe9ABC")
+        self.assertTrue(body.startswith(f"--{BOUNDARY}\r\n".encode()))
+        self.assertIn(b"\r\n\r\n\xe9ABC\r\n--", body)
+        self.assertTrue(body.endswith(f"--{BOUNDARY}--\r\n".encode()))
+
+
+if __name__ == "__main__":
+    unittest.main()

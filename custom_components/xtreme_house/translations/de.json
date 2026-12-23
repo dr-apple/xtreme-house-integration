@@ -74,7 +74,8 @@
         "menu_options": {
           "mapping": "Zuordnung zu anderen Modulen",
           "add_channel": "Verknüpfung hinzufügen",
-          "remove": "Verknüpfung entfernen"
+          "remove": "Verknüpfung entfernen",
+          "web_password": "Passwort der Weboberfläche"
         }
       },
       "mapping": {
@@ -123,6 +124,13 @@
         "title": "Zweiter Taster",
         "data": {
           "partner": "Zweiter Taster"
+        }
+      },
+      "web_password": {
+        "title": "Passwort der Weboberfläche",
+        "description": "Nur nötig, wenn die Weboberfläche des Moduls geschützt ist. Home Assistant braucht das Passwort, um Firmware zu installieren. Leer lassen und speichern löscht es.",
+        "data": {
+          "web_password": "Passwort"
         }
       }
     },

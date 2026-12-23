@@ -29,7 +29,8 @@
         "menu_options": {
           "mapping": "Assign to other modules",
           "add_channel": "Add link",
-          "remove": "Remove link"
+          "remove": "Remove link",
+          "web_password": "Web interface password"
         }
       },
       "add_channel": {
@@ -78,6 +79,13 @@
           "c14": "Input 14",
           "c15": "Input 15",
           "c16": "Input 16"
+        }
+      },
+      "web_password": {
+        "title": "Web interface password",
+        "description": "Only needed if the web interface of the module is protected. Home Assistant uses the password to install firmware. Save it empty to remove it.",
+        "data": {
+          "web_password": "Password"
         }
       }
     },

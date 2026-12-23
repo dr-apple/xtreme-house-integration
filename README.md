@@ -23,6 +23,7 @@ The integration finds both modules through MQTT discovery, lets you link every b
 - **Actions:** switch, move and stop shutters, move shutters for as long as the button is held. All actions are in the [table below](#actions).
 - **One automation per input module** with aliases ("Lautsprecher umschalten", "Rollladen 1 öffnen") and the category *xtreme house*.
 - **Your changes are kept:** The integration only updates parts it wrote itself. Anything you changed in the automation stays as it is, and you get a notification when a change would have been overwritten.
+- **Firmware updates** for all modules directly in Home Assistant, see [below](#firmware-updates).
 
 ## Screenshots
 
@@ -32,7 +33,7 @@ The integration with both modules and a newly found DC dimmer:
 
 ## Requirements
 
-- Home Assistant 2024.1 or newer
+- Home Assistant 2025.8 or newer
 - MQTT integration with a broker the modules are connected to
 - Input module firmware `xh16io` 0.1.13 or newer, tested with 0.1.27
 - Relay module firmware `relais16` 0.1.21 or newer, tested with 0.1.28
@@ -135,6 +136,17 @@ The actions of a customised automation, some option names were changed by hand h
 
 Use the automation editor for everything the integration does not know, such as dimming other lights, delays or conditions.
 
+## Firmware updates
+
+From 0.1.43 the integration takes care of the module firmware. Every module you add gets a *Firmware* entity on its device. When a new release is on GitHub, Home Assistant reports the update and you install it there with one click.
+
+- The integration checks GitHub every 6 hours. Release notes are shown in the update dialog.
+- It verifies size and checksum of the file before the upload, then waits until the module reports the new version.
+- Modules with older firmware (input before 0.1.34, relay before 0.1.36, dimmer before 0.2.23) are restarted once before the update. On those versions an aborted upload could corrupt the firmware.
+- The DC dimmer reports its IP address from firmware 0.2.24. With older firmware Home Assistant only shows updates, and you install them in the web interface of the dimmer.
+- If the web interface of a module is password protected, enter the password using the gear icon of the module under *Web interface password*.
+- The previous firmware entity that the input and relay modules create themselves is disabled once so nothing shows up twice. It returns when you remove the module from the integration.
+
 ## Example: hold to dim a light
 
 For channels of the DC dimmer, choose `long` and `dim_auto` in the dialog. For other lights, add dimming to the automation yourself, the sync keeps your changes:
@@ -152,6 +164,10 @@ For channels of the DC dimmer, choose `long` and `dim_auto` in the dialog. For o
 
 ```bash
 python3 -m unittest discover -s tests
+
+# with Home Assistant and a simulated module
+pip install pytest-homeassistant-custom-component paho-mqtt
+pytest tests/ha --asyncio-mode=auto
 ```
 
 ## Test matrix

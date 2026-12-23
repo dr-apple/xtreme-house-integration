@@ -19,6 +19,19 @@ from .grouping import MANUFACTURER, Module, group_devices, real_channels
 _CHANNEL_ENTITY = re.compile(r"^(?P<base>.+)_ch(?P<num>\d{2})_")
 
 
+def _devices(devreg: dr.DeviceRegistry):
+    """Alle Geräte. Neuere HA-Versionen liefern beim Durchlaufen die Geräte, ältere nur ihre IDs."""
+    for item in devreg.devices:
+        yield devreg.async_get(item) if isinstance(item, str) else item
+
+
+def async_module_device(hass: HomeAssistant, key: str) -> dr.DeviceEntry | None:
+    """Hauptgerät eines Moduls, wie es das Modul über MQTT anmeldet."""
+    return next(
+        (d for d in _devices(dr.async_get(hass)) if d.manufacturer == MANUFACTURER and ("mqtt", key) in d.identifiers), None
+    )
+
+
 def async_find_modules(hass: HomeAssistant) -> list[Module]:
     """Alle xtreme-house-Module in Home Assistant, gruppiert nach Hauptgerät."""
     devreg = dr.async_get(hass)
@@ -26,9 +39,7 @@ def async_find_modules(hass: HomeAssistant) -> list[Module]:
     entreg = er.async_get(hass)
     cover_ids = {e.unique_id for e in entreg.entities.values() if e.domain == "cover" and e.platform == "mqtt"}
     devices: list[dict] = []
-    # Neuere HA-Versionen liefern beim Durchlaufen die Geräte, ältere nur ihre IDs
-    for item in devreg.devices:
-        device = devreg.async_get(item) if isinstance(item, str) else item
+    for device in _devices(devreg):
         if device.manufacturer != MANUFACTURER:
             continue
         mqtt_ids = real_channels([ident for domain, ident in device.identifiers if domain == "mqtt"], cover_ids)

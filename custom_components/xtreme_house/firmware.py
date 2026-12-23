@@ -1,0 +1,124 @@
+"""Firmware der Module: passendes Repo, Versionen und Aufbau des Uploads.
+
+Bewusst frei von Home-Assistant-Importen, damit es ohne HA testbar ist.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import ipaddress
+import json
+from dataclasses import dataclass
+
+# Anfang der Modul-Kennung -> (GitHub-Repo mit den Releases, erste Version mit sicherem Upload).
+# Das Repo kommt absichtlich nicht aus der MQTT-Nachricht: sonst bestimmte die, welche Firmware installiert wird.
+_TYPES = {
+    "xh16io": ("dr-apple/xtreme-house-16-channel-io", "0.1.34"),
+    "relais16": ("dr-apple/xtreme-house-16-channel-relay", "0.1.36"),
+    "xhdc": ("dr-apple/xtreme-house-dc-dimmer", "0.2.23"),
+    "xh25": ("dr-apple/xtreme-house-2.5", "0.1.0"),
+}
+# Module ohne Eingänge: hier gibt es keine Taster zuzuordnen
+_OUTPUT_ONLY = ("relais16", "xhdc")
+
+MAX_SIZE = 1024 * 1024
+BOUNDARY = "xtremehousefirmware"
+
+
+@dataclass(frozen=True)
+class Release:
+    version: str
+    url: str  # Download-Adresse der .bin
+    page: str
+    notes: str
+    sha256: str | None
+
+
+def _type_of(key: str) -> str | None:
+    return next((t for t in _TYPES if key == t or key.startswith((f"{t}-", f"{t}_"))), None)
+
+
+def repo_for(key: str) -> str | None:
+    """GitHub-Repo der Firmware eines Moduls."""
+    kind = _type_of(key)
+    return _TYPES[kind][0] if kind else None
+
+
+def has_inputs(key: str) -> bool:
+    return _type_of(key) not in _OUTPUT_ONLY
+
+
+def version_tuple(version: str | None) -> tuple[int, ...]:
+    """"v0.1.34" -> (0, 1, 34), leer bei unbekanntem Format."""
+    try:
+        return tuple(int(p) for p in (version or "").strip().lstrip("vV").split("."))
+    except ValueError:
+        return ()
+
+
+def needs_restart(key: str, installed: str | None) -> bool:
+    """Ältere Firmware kann nach einem abgebrochenen Upload zerstört werden: dort vorher neu starten."""
+    kind = _type_of(key)
+    return bool(kind) and version_tuple(installed) < version_tuple(_TYPES[kind][1])
+
+
+def parse_state(payload: str) -> dict:
+    """Firmware-Status <Modul>/fw/state lesen: installed_version, latest_version, ip."""
+    try:
+        data = json.loads(payload)
+    except ValueError:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    state = {k: data[k] for k in ("installed_version", "latest_version") if version_tuple(str(data.get(k) or ""))}
+    try:
+        address = ipaddress.IPv4Address(str(data.get("ip")))
+    except ValueError:
+        return state
+    # Nur Adressen im eigenen Netz: dorthin gehen Firmware und Passwort
+    if address.is_private and not address.is_unspecified and not address.is_loopback:
+        state["ip"] = str(address)
+    return state
+
+
+def parse_release(repo: str, data: dict) -> Release | None:
+    """Antwort von GitHub (releases/latest) auswerten."""
+    version = str(data.get("tag_name") or "").lstrip("vV")
+    base = f"https://github.com/{repo}/releases/"
+    for asset in data.get("assets") or []:
+        url = str(asset.get("browser_download_url") or "")
+        if str(asset.get("name") or "").endswith(".bin") and url.startswith(f"{base}download/"):
+            break
+    else:
+        return None
+    if not version_tuple(version):
+        return None
+    digest = str(asset.get("digest") or "")
+    return Release(
+        version=version,
+        url=url,
+        page=f"{base}tag/{data['tag_name']}",
+        notes=str(data.get("body") or ""),
+        sha256=digest.removeprefix("sha256:") if digest.startswith("sha256:") else None,
+    )
+
+
+def image_error(image: bytes, release: Release) -> str | None:
+    """Heruntergeladene Datei prüfen, bevor sie an ein Gerät geht."""
+    if not 100_000 < len(image) <= MAX_SIZE:
+        return "unerwartete Größe"
+    if image[0] != 0xE9:
+        return "keine ESP8266-Firmware"
+    if release.sha256 and hashlib.sha256(image).hexdigest() != release.sha256:
+        return "Prüfsumme stimmt nicht"
+    return None
+
+
+def multipart(image: bytes) -> bytes:
+    """Formular mit der Firmware, wie es der Browser an /api/update schickt."""
+    head = (
+        f"--{BOUNDARY}\r\n"
+        'Content-Disposition: form-data; name="firmware"; filename="firmware.bin"\r\n'
+        "Content-Type: application/octet-stream\r\n\r\n"
+    )
+    return head.encode() + image + f"\r\n--{BOUNDARY}--\r\n".encode()

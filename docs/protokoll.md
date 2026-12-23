@@ -41,7 +41,7 @@ Der Raum steht damit in der Discovery. Eine Abfrage der Konfiguration per HTTP i
 | `<Modul>/rlNN/set` | HA → Gerät | `OPEN` / `CLOSE` / `STOP` | nein |
 | `<Modul>/rlNN/state` | Gerät → HA | `opening` / `closing` / `open` / `closed` / `stopped` | ja |
 | `<Modul>/rlNN/position` | Gerät → HA | `0`–`100` | ja |
-| `<Modul>/fw/state` | Gerät → HA | JSON `installed_version`, `latest_version`, `release_url` | ja |
+| `<Modul>/fw/state` | Gerät → HA | JSON `installed_version`, `latest_version`, `release_url`, `ip` | ja |
 
 ## 5. Ereignisse (Taster)
 
@@ -63,7 +63,8 @@ Ein Taster-Modul sendet immer beide Wege. Die Integration nutzt nur (a).
 ## 6. Versionen und Update
 
 - `<Modul>/fw/state` alle 60 s, außerdem nach dem Verbinden.
-- Die Update-Entität von HA zeigt installierte und neueste Version aus `fw/state`.
+- Felder: `installed_version`, `latest_version`, `release_url`, `ip`. Ohne `ip` kann die Integration Updates nur anzeigen.
+- Die Update-Entität stellt die Integration bereit. Sie holt das neueste Release von GitHub und lädt die `.bin` per `POST /api/update?md5=<Prüfsumme>` auf das Modul (200 = angenommen, 500 = abgelehnt, 503 = beschäftigt).
 
 ## 7. Konfiguration
 

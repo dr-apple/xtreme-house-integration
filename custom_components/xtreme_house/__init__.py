@@ -35,6 +35,8 @@ from .discovery import async_find_modules
 
 _LOGGER = logging.getLogger(__name__)
 
+PLATFORMS = ["update"]
+
 # Testaufbau: Eingangsmodul, Relais-Modul und Dimmer-Modul (Kennungen aus der Entitätsregistrierung)
 TEST_INPUT_UID = "xh16io"
 TEST_RELAY_UID = "relais16-16-channel-relai"
@@ -478,10 +480,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     an den Automationen beim Start oder Speichern nie überschrieben werden.
     """
     hass.data.setdefault(DOMAIN, {"asked": set()})
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Modul entladen."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Modul entfernen."""
-    return True
+    from .update import async_restore_firmware_entity
+
+    async_restore_firmware_entity(hass, entry)
 

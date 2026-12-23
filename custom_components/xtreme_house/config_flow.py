@@ -10,11 +10,15 @@ from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
 )
 
 from .binding import ACTIONS, HOLD_RUN_ACTIONS, MODES, action_for, make_binding
-from .const import DOMAIN
+from .const import CONF_WEB_PASSWORD, DOMAIN
 from .discovery import async_find_modules
+from .firmware import has_inputs
 from .grouping import refresh_kinds, suggest_targets
 
 NONE = "none"
@@ -99,6 +103,9 @@ class XtremeHouseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(self._key)
         self._abort_if_unique_id_configured()
         if user_input is not None:
+            if not has_inputs(self._key):
+                # Relais und Dimmer haben keine Taster zum Zuordnen
+                return self.async_create_entry(title=self._name, data={"key": self._key}, options={"bindings": []})
             return await self.async_step_setup_mode()
         return self.async_show_form(
             step_id="confirm",
@@ -231,7 +238,20 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input: dict | None = None) -> FlowResult:
         """Menü: hinzufügen oder entfernen."""
-        return self.async_show_menu(step_id="init", menu_options=["mapping", "add_channel", "remove"])
+        links = ["mapping", "add_channel", "remove"] if has_inputs(self.config_entry.unique_id or "") else []
+        return self.async_show_menu(step_id="init", menu_options=[*links, "web_password"])
+
+    async def async_step_web_password(self, user_input: dict | None = None) -> FlowResult:
+        """Passwort der Weboberfläche, damit Home Assistant geschützte Module aktualisieren kann."""
+        if user_input is not None:
+            options = {k: v for k, v in self.config_entry.options.items() if k != CONF_WEB_PASSWORD}
+            if password := user_input.get(CONF_WEB_PASSWORD):
+                options[CONF_WEB_PASSWORD] = password
+            return self.async_create_entry(title="", data=options)
+        schema = vol.Schema(
+            {vol.Optional(CONF_WEB_PASSWORD): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))}
+        )
+        return self.async_show_form(step_id="web_password", data_schema=schema)
 
     async def async_step_mapping(self, user_input: dict | None = None) -> FlowResult:
         """Übersicht: jeder Eingangskanal links, Zielgerät rechts. Vergleichen und anpassen."""
