@@ -24,8 +24,10 @@ DIM_HOLD_FULL_S = 10
 # Kleinste Helligkeit (0-255) beim Dunklerdimmen, danach geht die Lampe aus. Sie ist auch der Wert, mit dem
 # der Dimmer beim nächsten Einschalten wieder angeht
 DIM_HOLD_MIN = 8
-# Haltezeit, bevor Dimmen beginnt (ms)
+# Mindest-Haltezeit, danach wird auf die Meldung "lang" des Eingangs gewartet (ms)
 DIM_HOLD_START_MS = 500
+# So lange auf "lang" warten. Kommt nichts (Eingang meldet "lang" erst beim Loslassen), trotzdem starten (ms)
+HOLD_LONG_WAIT_MS = 1000
 # Kombi-Fenster der Eingangs-Firmware (300 ms) mit etwas Reserve für die Übertragung (s)
 KOMBI_WINDOW_S = 0.35
 # Ab dieser Helligkeit (Prozent) geht "step" runter, darunter hoch
@@ -135,11 +137,13 @@ def multi_channels(bindings: list[dict]) -> set[int]:
     return out
 
 
-def hold_start(held: str, others: list[str]) -> list[dict]:
+def hold_start(held: str, others: list[str], long_event: str | None = None) -> list[dict]:
     """Beginn jeder Halte-Aktion: kurze Haltezeit abwarten, dann muss der Taster noch gedrückt sein.
 
     others: Sensoren der übrigen Taster des Moduls. Wird einer davon innerhalb des Kombi-Fensters
     gedrückt, wertet die Firmware das als Kombi, dann darf die Halte-Aktion nicht starten.
+    long_event: Ereignis "lang" des Tasters. Bis dahin zählt das Loslassen für die Firmware als Klick,
+    die Halte-Aktion würde sonst zusätzlich zur Klick-Aktion laufen.
     """
     steps: list[dict] = []
     pressed = f"{{% set t = states['{held}'].last_changed %}}"
@@ -172,6 +176,16 @@ def hold_start(held: str, others: list[str]) -> list[dict]:
                 "{% set ns.ok = false %}{% endif %}{% endfor %}{{ ns.ok }}",
             }
         )
+    if long_event:
+        steps += [
+            {
+                "wait_template": f"{{% set lang = as_datetime(states('{long_event}'), none) %}}"
+                f"{{{{ not is_state('{held}', 'on') or (lang is not none and lang > states['{held}'].last_changed) }}}}",
+                "timeout": {"milliseconds": HOLD_LONG_WAIT_MS},
+                "continue_on_timeout": True,
+            },
+            {"condition": "state", "entity_id": held, "state": "on"},
+        ]
     return steps
 
 

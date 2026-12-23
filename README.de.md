@@ -140,7 +140,7 @@ Alles, was die Integration nicht anlegen kann (Dimmen fremder Lampen, Verzögeru
 Für Kanäle des DC-Dimmers wählst du im Dialog `long` und `dim_auto`. Bei anderen Lampen ergänzt du das Dimmen selbst in der Automation, der Sync lässt deine Änderungen stehen:
 
 - Auslöser: der Taster-Sensor wird `on` (Tastendruck).
-- Aktion: 0,5 s warten, dann in 3-%-Schritten dimmen, solange der Sensor `on` bleibt. Die Richtung legst du vor der Schleife in einer Variablen fest: unter 50 % heller, sonst dunkler. In der Schleife neu berechnet, pendelt die Lampe bei 50 %.
+- Aktion: 1 s warten (länger als die Haltezeit des Eingangs, ab Werk 0,8 s, sonst zählt der Druck zusätzlich als Klick), dann in 3-%-Schritten dimmen, solange der Sensor `on` bleibt. Die Richtung legst du vor der Schleife in einer Variablen fest: unter 50 % heller, sonst dunkler. In der Schleife neu berechnet, pendelt die Lampe bei 50 %.
 
 ## Fehlerbehebung
 

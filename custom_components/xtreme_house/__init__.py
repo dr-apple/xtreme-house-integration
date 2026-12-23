@@ -444,7 +444,10 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
         part[0].extend(actions)
         part[1].extend(holds)
         if holds:
-            starts[tid] = hold_start(held, [s for s in sensors if s != held])
+            long_event = er.async_get(hass).async_get_entity_id(
+                "event", "mqtt", f"{entry_uid}_ch{binding['channel']:02d}_long"
+            )
+            starts[tid] = hold_start(held, [s for s in sensors if s != held], long_event)
     for tid, (actions, holds) in parts.items():
         expected[tid][1]["sequence"] = join_holds(actions, starts.get(tid, []), holds)
     path = hass.config.path("automations.yaml")

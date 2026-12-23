@@ -140,7 +140,7 @@ Use the automation editor for everything the integration does not know, such as 
 For channels of the DC dimmer, choose `long` and `dim_auto` in the dialog. For other lights, add dimming to the automation yourself, the sync keeps your changes:
 
 - Trigger: the button's sensor turns `on` (press).
-- Action: wait 0.5 s, then dim in 3 % steps while the sensor stays `on`. Set the direction in a variable before the loop: below 50 % brighter, otherwise darker. If you work it out again inside the loop, the light swings around 50 %.
+- Action: wait 1 s (longer than the hold time of the input module, 0.8 s by default, otherwise the press also counts as a click), then dim in 3 % steps while the sensor stays `on`. Set the direction in a variable before the loop: below 50 % brighter, otherwise darker. If you work it out again inside the loop, the light swings around 50 %.
 
 ## Troubleshooting
 

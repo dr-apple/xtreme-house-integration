@@ -90,6 +90,45 @@ class HoldTest(unittest.TestCase):
     def test_start_without_others(self):
         self.assertEqual(len(hold_start("binary_sensor.a", [])), 2)
 
+    def test_waits_until_firmware_reports_long(self):
+        """Vor "lang" zählt das Loslassen als Klick, dann darf nichts gestartet sein."""
+        try:
+            from jinja2 import Environment
+        except ImportError:
+            self.skipTest("jinja2 fehlt")
+        from datetime import datetime, timedelta
+        from types import SimpleNamespace
+
+        t0 = datetime(2026, 1, 1)
+        steps = hold_start("a", [], "event.lang")
+        self.assertEqual(steps[-1], {"condition": "state", "entity_id": "a", "state": "on"})
+
+        class States(dict):
+            def __call__(self, entity_id):
+                return self[entity_id].state
+
+        def done(pressed, long_at):
+            state = "unavailable" if long_at is None else (t0 + timedelta(seconds=long_at)).isoformat()
+            states = States(
+                a=SimpleNamespace(state="on" if pressed else "off", last_changed=t0),
+                **{"event.lang": SimpleNamespace(state=state)},
+            )
+
+            def as_datetime(value, default):
+                try:
+                    return datetime.fromisoformat(value)
+                except ValueError:
+                    return default
+
+            return Environment().from_string(steps[-2]["wait_template"]).render(
+                states=states, is_state=lambda e, s: states[e].state == s, as_datetime=as_datetime
+            )
+
+        self.assertEqual(done(True, -60), "False")  # "lang" stammt vom letzten Mal
+        self.assertEqual(done(True, None), "False")
+        self.assertEqual(done(True, 0.8), "True")
+        self.assertEqual(done(False, -60), "True")  # losgelassen: Bedingung danach bricht ab
+
     def _starts(self, before, after):
         """Beide Bedingungen auswerten. before/after: Taster b als (Zustand, Zeit) zu Beginn und nach 500 ms."""
         try:
