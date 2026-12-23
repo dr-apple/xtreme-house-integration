@@ -20,9 +20,10 @@ from .binding import (
     HOLD_ACTIONS,
     DIM_AUTO_SPLIT,
     DIM_HALF_PCT,
-    DIM_HOLD_START_MS,
     DIM_HOLD_STEP_PCT,
     DIM_STEP_PCT,
+    hold_start,
+    join_holds,
     kombi_trigger,
     make_binding,
     multi_channels,
@@ -120,7 +121,7 @@ _SERVICES_BY_DOMAIN: dict[str, dict[str, str]] = {
     "siren": {"toggle": "toggle", "on": "turn_on", "off": "turn_off"},
     # Summer und Tür: Tastendruck entsperrt (Impuls macht die Relais-Firmware)
     "lock": {"toggle": "unlock", "on": "unlock", "off": "lock"},
-    "valve": {"on": "open_valve", "off": "close_valve"},
+    "valve": {"toggle": "toggle", "on": "open_valve", "off": "close_valve"},
     "cover": {"toggle": "toggle", "open": "open_cover", "close": "close_cover", "stop": "stop_cover"},
 }
 # Fallback für Domänen ohne eigene Dienstliste
@@ -165,9 +166,6 @@ def _hold_dim(entity_id: str, held: str, action: str) -> list[dict]:
         bound = f"{{{{ {brightness} {'< 255' if up else '> 0'} }}}}"
         step = DIM_HOLD_STEP_PCT if up else -DIM_HOLD_STEP_PCT
     return [
-        # Erst nach kurzer Haltezeit dimmen, sonst verstellt jeder Antippen (und Doppeldruck) die Helligkeit
-        {"delay": {"milliseconds": DIM_HOLD_START_MS}},
-        {"condition": "state", "entity_id": held, "state": "on"},
         {
             "repeat": {
                 "while": [
@@ -215,8 +213,6 @@ def _cover_hold(entity_id: str, held: str, action: str) -> list[dict]:
     else:
         move = {"action": "cover.close_cover", "target": {"entity_id": entity_id}}
     return [
-        {"delay": {"milliseconds": DIM_HOLD_START_MS}},
-        {"condition": "state", "entity_id": held, "state": "on"},
         move,
         {
             "wait_template": f"{{{{ is_state('{held}', 'off') }}}}",
@@ -227,12 +223,16 @@ def _cover_hold(entity_id: str, held: str, action: str) -> list[dict]:
     ]
 
 
-def _service_for(hass: HomeAssistant, binding: dict, held: str | None = None) -> list[dict]:
+def _service_for(
+    hass: HomeAssistant, binding: dict, held: str | None = None
+) -> tuple[list[dict], list[list[dict]]]:
     """Aufrufe einer Verknüpfung in HA-Form, für die Automation aufbereitet.
 
     held: Taster-Sensor, solange gedrückt. Ohne ihn können Dimm-Aktionen nicht laufen.
+    Returns: (einfache Aufrufe, Halte-Abläufe je Ziel).
     """
-    actions = []
+    actions: list[dict] = []
+    holds: list[list[dict]] = []
     action = binding["action"]
     for target in binding["targets"]:
         entity_id = _entity_for(hass, target["module"], target["channel"], target["kind"])
@@ -265,7 +265,7 @@ def _service_for(hass: HomeAssistant, binding: dict, held: str | None = None) ->
                     {"action": "cover.set_cover_position", "target": {"entity_id": entity_id}, "data": {"position": _cover_step_template(entity_id)}}
                 )
             elif held:
-                actions.extend(_cover_hold(entity_id, held, action))
+                holds.append(_cover_hold(entity_id, held, action))
             continue
         if action == "full":
             # an/aus: aus -> 100 %, an -> aus (light.toggle würde bei "an" die Helligkeit ignorieren)
@@ -292,13 +292,13 @@ def _service_for(hass: HomeAssistant, binding: dict, held: str | None = None) ->
             )
         elif action in DIM_ACTIONS:
             if held:
-                actions.extend(_hold_dim(entity_id, held, action))
+                holds.append(_hold_dim(entity_id, held, action))
         else:
             call = _call_for(entity_id, action)
             if call:
                 domain, name, data = call
                 actions.append({"action": f"{domain}.{name}", "data": data})
-    return actions
+    return actions, holds
 
 
 def _held_for(hass: HomeAssistant, entry_uid: str, channel: int) -> str | None:
@@ -439,6 +439,9 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
     bindings = entry.options.get("bindings", [])
     multi = multi_channels(bindings)
     expected: dict[str, tuple[dict, dict]] = {}
+    parts: dict[str, tuple[list[dict], list[list[dict]]]] = {}
+    starts: dict[str, list[dict]] = {}
+    sensors = [s for ch in range(1, 17) if (s := _held_for(hass, entry_uid, ch))]
     for binding in bindings:
         held = _held_for(hass, entry_uid, binding["channel"])
         if binding["action"] in (*DIM_ACTIONS, *HOLD_ACTIONS):
@@ -450,8 +453,8 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
             trigger = _trigger_for(
                 hass, entry_uid, binding["channel"], binding["mode"], binding["channel"] in multi
             )
-        actions = _service_for(hass, binding, held)
-        if not (trigger and actions):
+        actions, holds = _service_for(hass, binding, held)
+        if not (trigger and (actions or holds)):
             continue
         tid = trigger_id_for(binding)
         if tid not in expected:
@@ -474,7 +477,13 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
                 "alias": f"{base} {verb}{_GESTURES.get(binding['mode'], '')}",
             }
             expected[tid] = (trig, branch)
-        expected[tid][1]["sequence"].extend(actions)
+        part = parts.setdefault(tid, ([], []))
+        part[0].extend(actions)
+        part[1].extend(holds)
+        if holds:
+            starts[tid] = hold_start(held, [s for s in sensors if s != held])
+    for tid, (actions, holds) in parts.items():
+        expected[tid][1]["sequence"] = join_holds(actions, starts.get(tid, []), holds)
     path = hass.config.path("automations.yaml")
     written = entry.options.get("written", {})
     new_written, conflicts = await hass.async_add_executor_job(

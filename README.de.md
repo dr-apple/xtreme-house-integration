@@ -77,7 +77,7 @@ Einstellungen → Geräte & Dienste → **xtreme house** → Zahnrad bei **16 Ka
 
 | Aktion | Ziel | Wirkung |
 |---|---|---|
-| `toggle` | Schalter, Licht | Umschalten |
+| `toggle` | Schalter, Licht, Ventil | Umschalten (Ventil ab 0.1.38) |
 | `toggle` | Rollladen | Steht er offen oder geschlossen: umschalten. Fährt er: stoppen |
 | `toggle` | Summer, Türöffner | Impuls auslösen |
 | `on`, `off` | Schalter, Licht | Ein- oder ausschalten |
@@ -95,6 +95,8 @@ Einstellungen → Geräte & Dienste → **xtreme house** → Zahnrad bei **16 Ka
 - `half` und `pos_step` brauchen einen Rollladen, der eine Position anfahren kann. Das Relaismodul kann das nicht.
 - `full`, `step` und die `dim_…`-Aktionen gelten nur für Kanäle des DC-Dimmers (im Dialog ab 0.1.36). Für andere Lampen baust du das Dimmen in der Automation, siehe [Beispiel](#beispiel-lang-halten-zum-dimmen).
 - `hold_…` und `dim_…` gehen nicht mit `kombi`, weil eine Kombi kein Loslassen meldet.
+- Werden zwei Taster gleichzeitig gedrückt, zählt das als Kombi: `hold_…` und `dim_…` starten dann nicht (ab 0.1.38).
+- Liegen mehrere Ziele auf einem `hold_…` oder `dim_…`, laufen sie gleichzeitig (ab 0.1.38).
 
 ## Die Automation
 

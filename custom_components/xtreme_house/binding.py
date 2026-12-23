@@ -22,6 +22,8 @@ DIM_STEP_PCT = 10
 DIM_HOLD_STEP_PCT = 3
 # Haltezeit, bevor Dimmen beginnt (ms)
 DIM_HOLD_START_MS = 500
+# Kombi-Fenster der Eingangs-Firmware (300 ms) mit etwas Reserve für die Übertragung (s)
+KOMBI_WINDOW_S = 0.35
 # Ab dieser Helligkeit (Prozent) geht "step" runter, darunter hoch
 DIM_HALF_PCT = 50
 # Richtung bei dim_auto: unter dieser Helligkeit (0-255) hoch, sonst runter
@@ -112,6 +114,58 @@ def multi_channels(bindings: list[dict]) -> set[int]:
             if b["mode"] == "kombi":
                 out.add(b["partner"])
     return out
+
+
+def hold_start(held: str, others: list[str]) -> list[dict]:
+    """Beginn jeder Halte-Aktion: kurze Haltezeit abwarten, dann muss der Taster noch gedrückt sein.
+
+    others: Sensoren der übrigen Taster des Moduls. Wird einer davon innerhalb des Kombi-Fensters
+    gedrückt, wertet die Firmware das als Kombi, dann darf die Halte-Aktion nicht starten.
+    """
+    steps: list[dict] = []
+    pressed = f"{{% set t = states['{held}'].last_changed %}}"
+    if others:
+        steps = [
+            # Zweiter Taster des Paares: ein anderer wurde kurz vorher gedrückt
+            {"variables": {"andere": list(others), "schon_an": "{{ andere | select('is_state', 'on') | list }}"}},
+            {
+                "condition": "template",
+                "value_template": pressed
+                + "{% set ns = namespace(ok=true) %}{% for e in schon_an %}"
+                f"{{% if (t - states[e].last_changed).total_seconds() <= {KOMBI_WINDOW_S} %}}"
+                "{% set ns.ok = false %}{% endif %}{% endfor %}{{ ns.ok }}",
+            },
+        ]
+    steps += [
+        # Erst nach kurzer Haltezeit starten, sonst löst jedes Antippen (und jeder Doppeldruck) aus
+        {"delay": {"milliseconds": DIM_HOLD_START_MS}},
+        {"condition": "state", "entity_id": held, "state": "on"},
+    ]
+    if others:
+        # Erster Taster des Paares: ein anderer kam kurz danach (und ist vielleicht schon wieder los)
+        steps.append(
+            {
+                "condition": "template",
+                "value_template": pressed
+                + "{% set ns = namespace(ok=true) %}{% for e in andere if e not in schon_an and states[e] %}"
+                "{% set d = (states[e].last_changed - t).total_seconds() %}"
+                f"{{% if (is_state(e, 'on') and d <= {KOMBI_WINDOW_S}) or (is_state(e, 'off') and d > 0) %}}"
+                "{% set ns.ok = false %}{% endif %}{% endfor %}{{ ns.ok }}",
+            }
+        )
+    return steps
+
+
+def join_holds(actions: list[dict], start: list[dict], holds: list[list[dict]]) -> list[dict]:
+    """Aktionen eines Zweigs zusammensetzen. Mehrere Halte-Aktionen laufen gleichzeitig.
+
+    Hintereinander käme das zweite Ziel erst nach dem Loslassen an die Reihe.
+    """
+    if not holds:
+        return list(actions)
+    if len(holds) == 1:
+        return [*actions, *start, *holds[0]]
+    return [*actions, *start, {"parallel": [{"sequence": h} for h in holds]}]
 
 
 def bindings_for(bindings: list[dict], channel: int, mode: str) -> list[dict]:

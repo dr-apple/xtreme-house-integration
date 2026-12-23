@@ -77,7 +77,7 @@ The first menu entry assigns all 16 inputs at once, the last one removes a singl
 
 | Action | Target | Effect |
 |---|---|---|
-| `toggle` | Switch, light | Toggle |
+| `toggle` | Switch, light, valve | Toggle (valve from 0.1.38) |
 | `toggle` | Shutter | Open or closed: toggle. Moving: stop |
 | `toggle` | Buzzer, door opener | Send a pulse |
 | `on`, `off` | Switch, light | Turn on or off |
@@ -95,6 +95,8 @@ The first menu entry assigns all 16 inputs at once, the last one removes a singl
 - `half` and `pos_step` need a shutter that can move to a position. The relay module cannot do that.
 - `full`, `step` and the `dim_…` actions only work with channels of the DC dimmer (in the dialog from 0.1.36). For other lights, build dimming in the automation, see the [example](#example-hold-to-dim-a-light).
 - `hold_…` and `dim_…` do not work with `kombi`, because a combo does not report a release.
+- Two buttons pressed at the same time count as a combo: `hold_…` and `dim_…` do not start then (from 0.1.38).
+- Several targets on one `hold_…` or `dim_…` run at the same time (from 0.1.38).
 
 ## The automation
 

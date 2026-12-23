@@ -7,6 +7,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components"
 from automations import normalize_trigger  # noqa: E402
 from binding import (  # noqa: E402
     HOLD_RUN_ACTIONS,
+    hold_start,
+    join_holds,
     kombi_trigger,
     make_binding,
     multi_channels,
@@ -80,6 +82,54 @@ class KombiTest(unittest.TestCase):
     def test_changed_trigger_is_noticed(self):
         a, b = (normalize_trigger(kombi_trigger("xh16io", 1, p)) for p in (2, 3))
         self.assertNotEqual(a, b)
+
+
+class HoldTest(unittest.TestCase):
+    def test_start_without_others(self):
+        self.assertEqual(len(hold_start("binary_sensor.a", [])), 2)
+
+    def _starts(self, before, after):
+        """Beide Bedingungen auswerten. before/after: Taster b als (Zustand, Zeit) zu Beginn und nach 500 ms."""
+        try:
+            from jinja2 import Environment
+        except ImportError:
+            self.skipTest("jinja2 fehlt")
+        from datetime import datetime, timedelta
+        from types import SimpleNamespace
+
+        t0 = datetime(2026, 1, 1)
+        steps = hold_start("a", ["b"])
+        checks = [x["value_template"] for x in steps if x.get("condition") == "template"]
+        already = ["b"] if before[0] == "on" else []
+        for template, (state, at) in zip(checks, (before, after), strict=True):
+            states = {
+                "a": SimpleNamespace(state="on", last_changed=t0),
+                "b": SimpleNamespace(state=state, last_changed=t0 + timedelta(seconds=at)),
+            }
+            text = Environment().from_string(template).render(
+                states=states, andere=["b"], schon_an=already, is_state=lambda e, s: states[e].state == s
+            )
+            if text != "True":
+                return False
+        return True
+
+    def test_kombi_blocks_hold(self):
+        self.assertTrue(self._starts(("off", -60), ("off", -60)))  # allein gehalten
+        self.assertFalse(self._starts(("on", -0.1), ("on", -0.1)))  # b kurz vorher
+        self.assertFalse(self._starts(("off", -60), ("on", 0.2)))  # b kurz danach
+        self.assertFalse(self._starts(("off", -60), ("off", 0.4)))  # b kurz danach, schon losgelassen
+        self.assertTrue(self._starts(("on", -5), ("on", -5)))  # b wird schon lange gehalten
+        self.assertTrue(self._starts(("on", -5), ("off", 0.3)))  # b war lange gehalten, jetzt los
+        self.assertTrue(self._starts(("off", -60), ("on", 0.45)))  # b erst nach dem Kombi-Fenster
+
+    def test_several_holds_run_in_parallel(self):
+        start, a, b = [{"delay": 0}], [{"delay": 1}], [{"delay": 2}]
+        self.assertEqual(join_holds([{"action": "x"}], [], []), [{"action": "x"}])
+        self.assertEqual(join_holds([], start, [a]), start + a)
+        self.assertEqual(
+            join_holds([{"action": "x"}], start, [a, b]),
+            [{"action": "x"}, *start, {"parallel": [{"sequence": a}, {"sequence": b}]}],
+        )
 
 
 if __name__ == "__main__":
