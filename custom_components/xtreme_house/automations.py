@@ -105,6 +105,8 @@ def normalize_trigger(trigger: dict | None) -> dict | None:
         "kind": trigger.get("trigger", trigger.get("platform")),
         "from": trigger.get("from"),
         "to": trigger.get("to"),
+        "not_from": trigger.get("not_from"),
+        "not_to": trigger.get("not_to"),
         "topic": trigger.get("topic"),
         "payload": trigger.get("payload"),
         "value_template": trigger.get("value_template"),

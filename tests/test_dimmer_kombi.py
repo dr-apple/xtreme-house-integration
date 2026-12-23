@@ -4,9 +4,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "xtreme_house"))
 
-from automations import normalize_trigger  # noqa: E402
+from automations import normalize_trigger, plan_module_automation  # noqa: E402
 from binding import (  # noqa: E402
     HOLD_RUN_ACTIONS,
+    event_trigger,
     hold_start,
     join_holds,
     kombi_trigger,
@@ -130,6 +131,27 @@ class HoldTest(unittest.TestCase):
             join_holds([{"action": "x"}], start, [a, b]),
             [{"action": "x"}, *start, {"parallel": [{"sequence": a}, {"sequence": b}]}],
         )
+
+
+class EventTriggerTest(unittest.TestCase):
+    def test_return_from_outage_is_no_press(self):
+        trigger = event_trigger("event.a")
+        self.assertEqual(trigger["not_from"], ["unavailable"])
+        self.assertIn("unavailable", trigger["not_to"])
+
+    def test_sync_replaces_old_trigger(self):
+        old = {"platform": "state", "entity_id": "event.a", "id": "ch01_double"}
+        new = {**event_trigger("event.a"), "id": "ch01_double"}
+        branch = {"conditions": [{"condition": "trigger", "id": "ch01_double"}], "sequence": [], "alias": "x"}
+        first, written, _ = plan_module_automation([], "m", {"ch01_double": (old, branch)}, {}, "M")
+        merged, _, conflicts = plan_module_automation(first, "m", {"ch01_double": (new, branch)}, written, "M")
+        self.assertEqual(conflicts, [])
+        self.assertEqual(merged[0]["triggers"], [new])
+
+    def test_old_fingerprint_stays_valid(self):
+        """Der neue Vergleich darf Auslöser aus älteren Versionen nicht als geändert ansehen."""
+        old = normalize_trigger({"platform": "state", "entity_id": "event.a", "id": "x"})
+        self.assertEqual(old, {"id": "x", "kind": "state", "entity_id": ["event.a"]})
 
 
 if __name__ == "__main__":

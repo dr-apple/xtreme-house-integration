@@ -105,6 +105,21 @@ def kombi_trigger(entry_uid: str, a: int, b: int) -> dict:
     }
 
 
+def event_trigger(entity_id: str) -> dict:
+    """Auslöser auf die Ereignis-Entität einer Geste.
+
+    Nach einem Ausfall von Modul oder Broker kommt die Entität von "unavailable" mit ihrem alten
+    Zeitstempel zurück. Das ist kein Tastendruck. "unknown" bleibt als Ausgangszustand erlaubt:
+    so steht ein Taster vor seinem allerersten Druck.
+    """
+    return {
+        "platform": "state",
+        "entity_id": entity_id,
+        "not_from": ["unavailable"],
+        "not_to": ["unavailable", "unknown"],
+    }
+
+
 def multi_channels(bindings: list[dict]) -> set[int]:
     """Taster, bei denen "single" auf das Ereignis warten muss, weil noch eine andere Geste möglich ist."""
     out: set[int] = set()

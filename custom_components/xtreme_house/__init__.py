@@ -22,6 +22,7 @@ from .binding import (
     DIM_HALF_PCT,
     DIM_HOLD_STEP_PCT,
     DIM_STEP_PCT,
+    event_trigger,
     hold_start,
     join_holds,
     kombi_trigger,
@@ -215,7 +216,8 @@ def _cover_hold(entity_id: str, held: str, action: str) -> list[dict]:
     return [
         move,
         {
-            "wait_template": f"{{{{ is_state('{held}', 'off') }}}}",
+            # Auch bei Ausfall des Eingangsmoduls (unavailable) stoppen
+            "wait_template": f"{{{{ not is_state('{held}', 'on') }}}}",
             "timeout": {"seconds": COVER_HOLD_TIMEOUT_S},
             "continue_on_timeout": True,
         },
@@ -340,7 +342,7 @@ def _trigger_for(hass: HomeAssistant, entry_uid: str, channel: int, mode: str, m
         entity_id = registry.async_get_entity_id("binary_sensor", "mqtt", f"{entry_uid}_{nn}")
         return {"platform": "state", "entity_id": entity_id, "from": "off", "to": "on"} if entity_id else None
     entity_id = registry.async_get_entity_id("event", "mqtt", f"{entry_uid}_{nn}_{mode}")
-    return {"platform": "state", "entity_id": entity_id} if entity_id else None
+    return event_trigger(entity_id) if entity_id else None
 
 
 def _write_automations(
