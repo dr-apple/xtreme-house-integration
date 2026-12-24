@@ -38,14 +38,20 @@ def _type_of(key: str) -> str | None:
     return next((t for t in _TYPES if key == t or key.startswith((f"{t}-", f"{t}_"))), None)
 
 
+def _is_input_part(key: str) -> bool:
+    """Der Shelly 2.5 meldet sich zweimal: xh25_<id> sind die Ausgänge, xh25_<id>_in die Eingänge."""
+    return _type_of(key) == "xh25" and key.endswith("_in")
+
+
 def repo_for(key: str) -> str | None:
-    """GitHub-Repo der Firmware eines Moduls."""
-    kind = _type_of(key)
+    """GitHub-Repo der Firmware eines Moduls. Beim Shelly 2.5 gehört sie zu den Ausgängen."""
+    kind = None if _is_input_part(key) else _type_of(key)
     return _TYPES[kind][0] if kind else None
 
 
 def has_inputs(key: str) -> bool:
-    return _type_of(key) not in _OUTPUT_ONLY
+    kind = _type_of(key)
+    return _is_input_part(key) if kind == "xh25" else kind not in _OUTPUT_ONLY
 
 
 def version_tuple(version: str | None) -> tuple[int, ...]:

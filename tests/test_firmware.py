@@ -20,11 +20,13 @@ class FirmwareTest(unittest.TestCase):
         for key, name, inputs in (
             ("xh16io", "16-channel-io", True), ("xh16io-flur", "16-channel-io", True),
             ("relais16-16-channel-relai", "16-channel-relay", False), ("xhdc_60019466e2bf", "dc-dimmer", False),
-            ("xh25-bad", "2.5", True),
+            ("xh25_788139", "2.5", False),
         ):
             self.assertEqual(repo_for(key), f"dr-apple/xtreme-house-{name}")
             self.assertEqual(has_inputs(key), inputs)
         self.assertIsNone(repo_for("xh16iox"))
+        self.assertIsNone(repo_for("xh25_788139_in"))
+        self.assertTrue(has_inputs("xh25_788139_in"))
         self.assertIsNone(repo_for(""))
 
     def test_versions(self):
