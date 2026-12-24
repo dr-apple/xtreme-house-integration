@@ -6,17 +6,12 @@ die Integration liest sie nur aus und gruppiert sie zu Modulen.
 
 from __future__ import annotations
 
-import re
-
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .grouping import MANUFACTURER, Module, group_devices, real_channels
-
-# Entitäten eines Kanals, z. B. xh16io_ch04_single (Zu-Seite eines Tores)
-_CHANNEL_ENTITY = re.compile(r"^(?P<base>.+)_ch(?P<num>\d{2})_")
+from .grouping import MANUFACTURER, Module, channel_name, entity_channel, group_devices, real_channels
 
 
 def _devices(devreg: dr.DeviceRegistry):
@@ -56,31 +51,31 @@ def async_find_modules(hass: HomeAssistant) -> list[Module]:
             }
         )
 
-    # Kanäle, die nur als Entität existieren (z. B. Zu-Seite ch04 ohne eigenes Gerät)
+    # Kanäle, die nur als Entität existieren: Zu-Seite eines Tores, mehrere Kanäle in einem Gerät (xtreme house 2.5)
     present = {ident for d in devices for ident in d["identifiers"]}
-    for entity in entreg.entities.values():
-        if entity.platform != "mqtt" or not entity.unique_id or not entity.device_id:
-            continue
-        match = _CHANNEL_ENTITY.match(entity.unique_id)
-        if not match:
-            continue
-        ident = f"{match['base']}_ch{match['num']}"
-        if ident in present:
+    # Hauptentität zuerst, sie trägt den Namen des Kanals
+    entities = sorted((e for e in entreg.entities.values() if e.platform == "mqtt" and e.unique_id and e.device_id),
+                      key=lambda e: (entity_channel(e.unique_id) != e.unique_id, e.unique_id))
+    for entity in entities:
+        ident = entity_channel(entity.unique_id)
+        if not ident or ident in present or not real_channels([ident], cover_ids):
             continue
         device = devreg.async_get(entity.device_id)
         if device is None or device.manufacturer != MANUFACTURER:
             continue
-        label = (entity.original_name or "").removesuffix(" Einzel").strip()
+        idents = [i for domain, i in device.identifiers if domain == "mqtt"]
         base_name = device.name_by_user or device.name or ""
-        area = areareg.async_get_area(device.area_id) if device.area_id else None
-        devices.append(
-            {
-                "identifiers": [ident],
-                "name": f"{base_name} {label}".strip(),
-                "area": area.name if area else None,
-                "model": device.model,
-                "manufacturer": MANUFACTURER,
-            }
-        )
+        area_id = entity.area_id or device.area_id
+        area = areareg.async_get_area(area_id) if area_id else None
+        shared = {"area": area.name if area else None, "model": device.model, "manufacturer": MANUFACTURER}
+        name = channel_name(entity.unique_id, entity.name or entity.original_name, idents, base_name)
+        devices.append({"identifiers": [ident], "name": name, **shared})
         present.add(ident)
+        module = ident.rpartition("_")[0]
+        if module not in present and module.endswith("_in"):
+            # Eingänge des xtreme house 2.5 ohne eigenes Hauptgerät
+            main = async_module_device(hass, module.removesuffix("_in"))
+            title = (main.name_by_user or main.name) if main else base_name
+            devices.append({"identifiers": [module], "name": f"{title} Eingänge", **shared})
+            present.add(module)
     return group_devices(devices)

@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "xtreme_house"))
 
-from grouping import group_devices  # noqa: E402
+from grouping import channel_label, channel_name, entity_channel, group_devices  # noqa: E402
 
 
 class GroupingTest(unittest.TestCase):
@@ -38,6 +38,30 @@ class GroupingTest(unittest.TestCase):
         ]
         keys = [m.key for m in group_devices(devices)]
         self.assertEqual(keys, ["relais16", "relais16-labor"])
+
+
+class ChannelNameTest(unittest.TestCase):
+    def test_entity_channel(self):
+        self.assertEqual(entity_channel("xh25_1_in_ch02_single"), "xh25_1_in_ch02")
+        self.assertEqual(entity_channel("xh25_1_rl01"), "xh25_1_rl01")
+        self.assertIsNone(entity_channel("xh25_1_rl01_power"))
+        self.assertIsNone(entity_channel("xh25_1_in_hold"))
+
+    def test_label(self):
+        self.assertEqual(channel_label("Eingang 1 Doppel"), "Eingang 1")
+        self.assertEqual(channel_label("Einzel"), "")
+        self.assertEqual(channel_label(None), "")
+
+    def test_name(self):
+        # Ein Gerät je Kanal: Gerätename
+        self.assertEqual(channel_name("xh16io_ch03_single", "Einzel", ["xh16io_ch03"], "Eingang 3"), "Eingang 3")
+        # Zu-Seite eines Tores
+        self.assertEqual(channel_name("xh16io_ch04_single", "Zu Einzel", ["xh16io_ch03"], "Tor"), "Tor Zu")
+        self.assertEqual(channel_name("xh16io_ch04_single", "Zu Einzel", ["xh16io_ch03"], "Tor", False), "Tor")
+        # xtreme house 2.5: mehrere Kanäle in einem Gerät
+        self.assertEqual(channel_name("xh25_1_in_ch02_long", "Eingang 2 Lang", ["xh25_1"], "Bad"), "Eingang 2")
+        self.assertEqual(channel_name("xh25_1_in_ch02", "Eingang 2", ["xh25_1_ch02"], "Licht"), "Eingang 2")
+        self.assertEqual(channel_name("xh25_1_rl01", None, ["xh25_1"], "Bad"), "Bad")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,62 @@
+"""xtreme house 2.5: Rollladen und Eingänge in einem Gerät, bei 2 Relais in zwei Geräten."""
+
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.xtreme_house import _device_name
+from custom_components.xtreme_house.discovery import async_find_modules
+
+
+def _add(hass, entry, ident, name, entities, via=None):
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("mqtt", ident)}, name=name, manufacturer="xtreme house",
+        model="2.5 Relais und Rollladen",
+    )
+    registry = er.async_get(hass)
+    return [
+        registry.async_get_or_create(
+            domain, "mqtt", uid, config_entry=entry, device_id=device.id, original_name=original
+        ).entity_id
+        for domain, uid, original in entities
+    ]
+
+
+def _inputs(num):
+    uid = f"xh25_1_in_ch0{num}"
+    return [
+        ("select", f"{uid}_art", f"Eingang {num} Eingangsart"), ("event", f"{uid}_single", f"Eingang {num} Einzel"),
+        ("binary_sensor", uid, f"Eingang {num}"),
+    ]
+
+
+def _summary(hass):
+    return [(m.key, m.name, [(c.number, c.name, c.kind) for c in m.channels]) for m in async_find_modules(hass)]
+
+
+async def test_cover_is_one_device(hass):
+    entry = MockConfigEntry(domain="mqtt")
+    entry.add_to_hass(hass)
+    ids = _add(hass, entry, "xh25_1", "Rollladen drei", [
+        ("sensor", "xh25_1_rl01_power", "Leistung"), ("number", "xh25_1_in_hold", "Taster Haltezeit"),
+        *_inputs(1), *_inputs(2), ("cover", "xh25_1_rl01", None),
+    ])
+    assert _summary(hass) == [
+        ("xh25_1", "Rollladen drei", [(1, "Rollladen drei", "rl")]),
+        ("xh25_1_in", "Rollladen drei Eingänge", [(1, "Eingang 1", "ch"), (2, "Eingang 2", "ch")]),
+    ]
+    assert _device_name(hass, ids[3]) == "Eingang 1"
+    assert _device_name(hass, ids[-1]) == "Rollladen drei"
+
+
+async def test_two_relays_are_two_devices(hass):
+    entry = MockConfigEntry(domain="mqtt")
+    entry.add_to_hass(hass)
+    _add(hass, entry, "xh25_1", "Licht Flur", [
+        ("sensor", "xh25_1_ch01_power", "Leistung"), ("switch", "xh25_1_ch01", None), *_inputs(1)])
+    _add(hass, entry, "xh25_1_ch02", "Licht Bad", [
+        ("sensor", "xh25_1_ch02_power", "Leistung"), ("light", "xh25_1_ch02", None), *_inputs(2)])
+    assert _summary(hass) == [
+        ("xh25_1", "Licht Flur", [(1, "Licht Flur", "ch"), (2, "Licht Bad", "ch")]),
+        ("xh25_1_in", "Licht Flur Eingänge", [(1, "Eingang 1", "ch"), (2, "Eingang 2", "ch")]),
+    ]

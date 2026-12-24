@@ -38,7 +38,7 @@ The integration with both modules and a newly found DC dimmer:
 - Input module firmware `xh16io` 0.1.13 or newer, tested with 0.1.27
 - Relay module firmware `relais16` 0.1.21 or newer, tested with 0.1.28
 - Optional: [DC dimmer](https://github.com/dr-apple/xtreme-house-dc-dimmer) firmware, tested with 0.2.21
-- Optional: [xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) firmware for the Shelly 2.5, two relays or one blind with two inputs
+- Optional: [xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) firmware for the Shelly 2.5, two relays or one blind with two inputs. Firmware 0.1.4 and later needs integration 0.1.46 or later
 
 ## Installation
 

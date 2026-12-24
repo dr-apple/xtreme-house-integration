@@ -33,6 +33,7 @@ from .binding import (
 )
 from .const import DOMAIN, SOURCE_DISCOVERY
 from .discovery import async_find_modules
+from .grouping import MANUFACTURER, channel_name
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -355,14 +356,18 @@ AUTOMATION_CATEGORY = "xtreme house"
 
 
 def _device_name(hass: HomeAssistant, entity_id: str) -> str | None:
-    """Gerätename einer Entität (Anzeigename, falls der Nutzer ihn geändert hat)."""
+    """Name des Kanals einer Entität, sonst ihr Gerätename (Anzeigename, falls der Nutzer ihn geändert hat)."""
     entry = er.async_get(hass).async_get(entity_id)
     if not entry or not entry.device_id:
         return None
     device = dr.async_get(hass).async_get(entry.device_id)
     if not device:
         return None
-    return device.name_by_user or device.name
+    name = device.name_by_user or device.name
+    if device.manufacturer != MANUFACTURER:
+        return name
+    idents = [ident for domain, ident in device.identifiers if domain == "mqtt"]
+    return channel_name(entry.unique_id, entry.name or entry.original_name, idents, name or "", with_side=False)
 
 
 async def _ensure_category(hass: HomeAssistant) -> str | None:

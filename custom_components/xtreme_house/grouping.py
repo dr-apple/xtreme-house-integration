@@ -36,6 +36,46 @@ class Module:
     channels: list[Channel] = field(default_factory=list)
 
 
+# Zusätze im Namen der Entitäten eines Kanals, z. B. „Eingang 1 Doppel“
+_PARTS = ("Einzel", "Doppel", "Dreifach", "Lang", "Gekoppelt", "Eingangsart")
+# Kennung einer Kanal-Entität: <kennung>_ch01, <kennung>_ch01_single
+_ENTITY_ID = re.compile(r"^(?P<ident>(?P<base>.+)_(?P<kind>ch|rl)\d{2})(?:_.+)?$")
+
+
+def entity_channel(unique_id: str) -> str | None:
+    """Kanal-Kennung einer Entität. Bei Rollläden zählt nur der Rollladen selbst, nicht seine Einstellungen."""
+    match = _ENTITY_ID.match(unique_id)
+    if not match or (match["kind"] == "rl" and match["ident"] != unique_id):
+        return None
+    return match["ident"]
+
+
+def channel_label(entity_name: str | None) -> str:
+    """Name des Kanals aus dem Namen einer seiner Entitäten: „Eingang 1 Doppel“ -> „Eingang 1“."""
+    name = (entity_name or "").strip()
+    for part in _PARTS:
+        name = name.removesuffix(f" {part}")
+    return "" if name in _PARTS else name.strip()
+
+
+def channel_name(
+    unique_id: str, entity_name: str | None, idents: Iterable[str], device_name: str, with_side: bool = True
+) -> str:
+    """Anzeigename des Kanals, zu dem eine Entität gehört.
+
+    Meist hat jeder Kanal ein eigenes Gerät, dann heißt er wie das Gerät. Beim xtreme house 2.5 stehen mehrere
+    Kanäle in einem Gerät, dann zählt der Name der Entität. with_side: die Zu-Seite eines Tores mit angeben.
+    """
+    ident = entity_channel(unique_id)
+    if ident is None or ident in idents:
+        return device_name
+    label = channel_label(entity_name)
+    # Zu-Seite eines Tores: das Gerät gehört dem Nachbarkanal desselben Moduls
+    if any((m := _CHANNEL_ID.match(i)) and m["base"] == ident.rpartition("_")[0] for i in idents):
+        return f"{device_name} {label}".strip() if with_side else device_name
+    return label or device_name
+
+
 def group_devices(devices: Iterable[dict]) -> list[Module]:
     """Fasst Geräte-Angaben zu Modulen zusammen.
 
