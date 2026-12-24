@@ -111,6 +111,20 @@ def kombi_trigger(entry_uid: str, a: int, b: int) -> dict:
     }
 
 
+def branch_conditions(tid: str, trigger: dict) -> list[dict]:
+    """Bedingungen eines Zweigs. Wird die Ereignis-Entität angelegt oder gelöscht (z. B. beim Wechsel der
+    Eingangsart), fehlt der Zustand davor oder danach: das ist kein Tastendruck, der Auslöser meldet es trotzdem."""
+    conditions = [{"condition": "trigger", "id": tid}]
+    if "not_to" in trigger:
+        conditions.append(
+            {
+                "condition": "template",
+                "value_template": "{{ trigger.from_state is not none and trigger.to_state is not none }}",
+            }
+        )
+    return conditions
+
+
 def event_trigger(entity_id: str) -> dict:
     """Auslöser auf die Ereignis-Entität einer Geste.
 

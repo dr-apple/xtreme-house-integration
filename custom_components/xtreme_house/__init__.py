@@ -20,6 +20,7 @@ from .binding import (
     HOLD_ACTIONS,
     DIM_HALF_PCT,
     DIM_STEP_PCT,
+    branch_conditions,
     event_trigger,
     hold_dim,
     hold_start,
@@ -437,7 +438,7 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
             # Rollladen: Name des Eingangs (wie in der Vorlage), sonst Name des Ziels
             base = trig_alias if target.startswith("cover.") and trig_alias else (_device_name(hass, target) or target)
             branch = {
-                "conditions": [{"condition": "trigger", "id": tid}],
+                "conditions": branch_conditions(tid, trigger),
                 "sequence": [],
                 "alias": f"{base} {verb}{_GESTURES.get(binding['mode'], '')}",
             }
