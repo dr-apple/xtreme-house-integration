@@ -38,6 +38,7 @@ Die Integration mit beiden Modulen und einem neu gefundenen DC-Dimmer:
 - Firmware Eingangsmodul `xh16io` ab 0.1.13, getestet mit 0.1.27
 - Firmware Relaismodul `relais16` ab 0.1.21, getestet mit 0.1.28
 - Optional: Firmware [DC-Dimmer](https://github.com/dr-apple/xtreme-house-dc-dimmer), getestet mit 0.2.21
+- Optional: Firmware [xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) für den Shelly 2.5, zwei Relais oder ein Rollladen mit zwei Eingängen
 
 ## Installation
 
