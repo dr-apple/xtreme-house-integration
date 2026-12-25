@@ -60,3 +60,28 @@ async def test_two_relays_are_two_devices(hass):
         ("xh25_1", "Licht Flur", [(1, "Licht Flur", "ch"), (2, "Licht Bad", "ch")]),
         ("xh25_1_in", "Licht Flur Eingänge", [(1, "Eingang 1", "ch"), (2, "Eingang 2", "ch")]),
     ]
+
+
+async def test_plug_with_button_and_bluetooth(hass):
+    """iPlug S60: ein Gerät, das sich über die MAC auch die ESPHome-Integration (Bluetooth-Proxy) teilt.
+
+    Der Proxy hat dort ein eigenes Gerät und darf nicht als zweites Modul erscheinen.
+    """
+    esphome = MockConfigEntry(domain="esphome")
+    esphome.add_to_hass(hass)
+    mac = {("mac", "3c:dc:75:00:00:01")}
+    registry = dr.async_get(hass)
+    registry.async_get_or_create(
+        config_entry_id=esphome.entry_id, connections=mac, name="iPlug S60 Bluetooth", manufacturer="xtreme house", model="iPlug S60")
+    entry = MockConfigEntry(domain="mqtt")
+    entry.add_to_hass(hass)
+    registry.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("mqtt", "xhs60_1")}, connections=mac, name="iPlug S60",
+        manufacturer="xtreme house", model="iPlug S60")
+    ids = _add(hass, entry, "xhs60_1", "iPlug S60", [
+        ("switch", "xhs60_1_ch01", None), ("sensor", "xhs60_1_ch01_power", "Leistung"),
+        ("event", "xhs60_1_in_ch01_double", "Taster Doppel"), ("binary_sensor", "xhs60_1_in_ch01", "Taster"),
+        ("switch", "xhs60_1_in_ch01_link", "Taster Gekoppelt")])
+    # Der eingebaute Taster ist kein eigenes Modul
+    assert _summary(hass) == [("xhs60_1", "iPlug S60", [(1, "iPlug S60", "ch")])]
+    assert _device_name(hass, ids[2]) == "Taster"

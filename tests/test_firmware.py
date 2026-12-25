@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "xtreme_house"))
 
 from firmware import (  # noqa: E402
-    BOUNDARY, Release, has_inputs, image_error, multipart, needs_restart, parse_release, parse_state, repo_for, version_tuple,
+    BOUNDARY, Release, has_inputs, image_error, is_own_button, multipart, needs_restart, parse_release, parse_state, repo_for, version_tuple,
 )
 
 REPO = "dr-apple/xtreme-house-dc-dimmer"
@@ -20,13 +20,16 @@ class FirmwareTest(unittest.TestCase):
         for key, name, inputs in (
             ("xh16io", "16-channel-io", True), ("xh16io-flur", "16-channel-io", True),
             ("relais16-16-channel-relai", "16-channel-relay", False), ("xhdc_60019466e2bf", "dc-dimmer", False),
-            ("xh25_788139", "2.5", False),
+            ("xh25_788139", "2.5", False), ("xhs60_a1b2c3", "iplug-s60", False),
         ):
             self.assertEqual(repo_for(key), f"dr-apple/xtreme-house-{name}")
             self.assertEqual(has_inputs(key), inputs)
         self.assertIsNone(repo_for("xh16iox"))
         self.assertIsNone(repo_for("xh25_788139_in"))
         self.assertTrue(has_inputs("xh25_788139_in"))
+        self.assertTrue(is_own_button("xhs60_a1b2c3_in_ch01"))
+        self.assertFalse(is_own_button("xhs60_a1b2c3_ch01"))
+        self.assertFalse(is_own_button("xh25_788139_in_ch01"))
         self.assertIsNone(repo_for(""))
 
     def test_versions(self):
@@ -55,6 +58,10 @@ class FirmwareTest(unittest.TestCase):
             {"name": "xhdc-0.2.24.bin", "browser_download_url": URL, "digest": "sha256:ab"}]}
         release = parse_release(REPO, data)
         self.assertEqual((release.version, release.url, release.notes, release.sha256), ("0.2.24", URL, "Neu", "ab"))
+        # Das Abbild für USB darf nie als Update ans Gerät gehen, egal in welcher Reihenfolge
+        usb = {"name": "xhdc-0.2.24.factory.bin", "browser_download_url": URL.replace(".bin", ".factory.bin")}
+        self.assertEqual(parse_release(REPO, {**data, "assets": [usb, *data["assets"]]}).url, URL)
+        self.assertIsNone(parse_release(REPO, {**data, "assets": [usb]}))
         self.assertIsNone(parse_release(REPO, {**data, "assets": []}))
         self.assertIsNone(parse_release("dr-apple/anderes", data))
         self.assertIsNone(parse_release(REPO, {**data, "tag_name": "test"}))
@@ -66,7 +73,7 @@ class FirmwareTest(unittest.TestCase):
         self.assertIsNotNone(image_error(image[:-1], release))
         self.assertIsNotNone(image_error(b"\x00" + image[1:], release))
         self.assertIsNotNone(image_error(image[:50_000], release))
-        self.assertIsNotNone(image_error(image * 6, release))
+        self.assertIsNotNone(image_error(image * 10, release))
 
     def test_multipart(self):
         body = multipart(b"\xe9ABC")

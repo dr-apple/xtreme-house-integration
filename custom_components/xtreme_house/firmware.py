@@ -17,11 +17,14 @@ _TYPES = {
     "relais16": ("dr-apple/xtreme-house-16-channel-relay", "0.1.36"),
     "xhdc": ("dr-apple/xtreme-house-dc-dimmer", "0.2.23"),
     "xh25": ("dr-apple/xtreme-house-2.5", "0.1.0"),
+    "xhs60": ("dr-apple/xtreme-house-iplug-s60", "0.1.0"),
 }
+# Diese Geräte melden sich zweimal: <kennung> sind die Ausgänge, <kennung>_in die Eingänge
+_SPLIT = ("xh25",)
 # Module ohne Eingänge: hier gibt es keine Taster zuzuordnen
-_OUTPUT_ONLY = ("relais16", "xhdc")
+_OUTPUT_ONLY = ("relais16", "xhdc", "xhs60")
 
-MAX_SIZE = 1024 * 1024
+MAX_SIZE = 0x1C0000  # so viel passt beim größten Gerät (iPlug S60, ESP32) in den Speicher
 BOUNDARY = "xtremehousefirmware"
 
 
@@ -39,19 +42,23 @@ def _type_of(key: str) -> str | None:
 
 
 def _is_input_part(key: str) -> bool:
-    """Der Shelly 2.5 meldet sich zweimal: xh25_<id> sind die Ausgänge, xh25_<id>_in die Eingänge."""
-    return _type_of(key) == "xh25" and key.endswith("_in")
+    return _type_of(key) in _SPLIT and key.endswith("_in")
+
+
+def is_own_button(ident: str) -> bool:
+    """Der Taster des iPlug S60 gehört fest zur Steckdose und ist kein eigenes Modul."""
+    return _type_of(ident) == "xhs60" and "_in_" in ident
 
 
 def repo_for(key: str) -> str | None:
-    """GitHub-Repo der Firmware eines Moduls. Beim Shelly 2.5 gehört sie zu den Ausgängen."""
+    """GitHub-Repo der Firmware eines Moduls. Bei getrennter Anmeldung gehört sie zu den Ausgängen."""
     kind = None if _is_input_part(key) else _type_of(key)
     return _TYPES[kind][0] if kind else None
 
 
 def has_inputs(key: str) -> bool:
     kind = _type_of(key)
-    return _is_input_part(key) if kind == "xh25" else kind not in _OUTPUT_ONLY
+    return _is_input_part(key) if kind in _SPLIT else kind not in _OUTPUT_ONLY
 
 
 def version_tuple(version: str | None) -> tuple[int, ...]:
@@ -93,7 +100,9 @@ def parse_release(repo: str, data: dict) -> Release | None:
     base = f"https://github.com/{repo}/releases/"
     for asset in data.get("assets") or []:
         url = str(asset.get("browser_download_url") or "")
-        if str(asset.get("name") or "").endswith(".bin") and url.startswith(f"{base}download/"):
+        name = str(asset.get("name") or "")
+        # Das Abbild mit „factory“ ist für die erste Installation über USB, nicht für ein Update
+        if name.endswith(".bin") and "factory" not in name and url.startswith(f"{base}download/"):
             break
     else:
         return None
@@ -114,7 +123,7 @@ def image_error(image: bytes, release: Release) -> str | None:
     if not 100_000 < len(image) <= MAX_SIZE:
         return "unerwartete Größe"
     if image[0] != 0xE9:
-        return "keine ESP8266-Firmware"
+        return "keine Firmware-Datei"
     if release.sha256 and hashlib.sha256(image).hexdigest() != release.sha256:
         return "Prüfsumme stimmt nicht"
     return None

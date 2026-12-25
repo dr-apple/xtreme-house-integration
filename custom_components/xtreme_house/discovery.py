@@ -11,6 +11,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
+from .firmware import is_own_button
 from .grouping import MANUFACTURER, Module, channel_name, entity_channel, group_devices, real_channels
 
 
@@ -58,7 +59,7 @@ def async_find_modules(hass: HomeAssistant) -> list[Module]:
                       key=lambda e: (entity_channel(e.unique_id) != e.unique_id, e.unique_id))
     for entity in entities:
         ident = entity_channel(entity.unique_id)
-        if not ident or ident in present or not real_channels([ident], cover_ids):
+        if not ident or ident in present or is_own_button(ident) or not real_channels([ident], cover_ids):
             continue
         device = devreg.async_get(entity.device_id)
         if device is None or device.manufacturer != MANUFACTURER:
@@ -73,7 +74,7 @@ def async_find_modules(hass: HomeAssistant) -> list[Module]:
         present.add(ident)
         module = ident.rpartition("_")[0]
         if module not in present and module.endswith("_in"):
-            # Eingänge des xtreme house 2.5 ohne eigenes Hauptgerät
+            # Eingänge ohne eigenes Hauptgerät (xtreme house 2.5)
             main = async_module_device(hass, module.removesuffix("_in"))
             title = (main.name_by_user or main.name) if main else base_name
             devices.append({"identifiers": [module], "name": f"{title} Eingänge", **shared})
