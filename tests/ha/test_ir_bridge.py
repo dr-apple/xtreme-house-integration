@@ -42,7 +42,7 @@ async def _sync(hass, tmp_path, key, bindings):
     async_mock_service(hass, "automation", "reload")
     entry = MockConfigEntry(domain="xtreme_house", unique_id=key, title=key, options={"bindings": bindings})
     entry.add_to_hass(hass)
-    await async_sync_automations(hass, entry)
+    await async_sync_automations(hass, [entry])
     return load_yaml(os.path.join(tmp_path, "automations.yaml"))[0]
 
 

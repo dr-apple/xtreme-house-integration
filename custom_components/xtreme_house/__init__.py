@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from homeassistant.config_entries import ConfigEntry
@@ -40,6 +41,8 @@ _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = ["update"]
 
+SYNC_LOCK = f"{DOMAIN}_sync"  # zwei Aufrufe gleichzeitig würden sich automations.yaml überschreiben
+
 # Testaufbau: Eingangsmodul, Relais-Modul und Dimmer-Modul (Kennungen aus der Entitätsregistrierung)
 TEST_INPUT_UID = "xh16io"
 TEST_RELAY_UID = "relais16-16-channel-relai"
@@ -66,9 +69,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     async def _sync_service(_call: ServiceCall) -> None:
         """Automationen nur auf ausdrücklichen Aufruf neu schreiben (überschreibt Änderungen!)."""
-        for entry in hass.config_entries.async_entries(DOMAIN):
-            if entry.unique_id:
-                await async_sync_automations(hass, entry)
+        await async_sync_automations(hass, [e for e in hass.config_entries.async_entries(DOMAIN) if e.unique_id])
 
     hass.services.async_register(DOMAIN, "sync_automations", _sync_service)
 
@@ -80,7 +81,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 hass.config_entries.async_update_entry(
                     entry, options={**entry.options, "bindings": _test_bindings()}
                 )
-                await async_sync_automations(hass, entry, force=True)
+                await async_sync_automations(hass, [entry], force=True)
 
     hass.services.async_register(DOMAIN, "test_belegung", _test_service)
     return True
@@ -314,12 +315,14 @@ def _trigger_for(hass: HomeAssistant, entry_uid: str, channel: int, mode: str, m
     return event_trigger(entity_id) if entity_id else None
 
 
-def _write_automations(
-    path: str, entry_uid: str, expected: dict, written: dict, label: str, category_id: str | None, force: bool = False
-) -> tuple[dict, list[str]]:
-    """automations.yaml lesen, nur die Teile der Integration fortschreiben und zurückschreiben (im Executor)."""
+def _write_automations(path: str, jobs: list[tuple[str, dict, dict, str]], force: bool = False) -> list[tuple[dict, list[str]]]:
+    """automations.yaml einmal lesen, die Teile aller Module fortschreiben und einmal zurückschreiben (im Executor).
+
+    jobs: (Kennung, expected, written, Name) je Modul. Returns: (neuer written-Stand, Hinweise) je Modul.
+    """
     import os
 
+    from homeassistant.util.file import write_utf8_file_atomic
     from homeassistant.util.yaml import dump, load_yaml
 
     existing: list[dict] = []
@@ -327,13 +330,15 @@ def _write_automations(
         loaded = load_yaml(path)
         if isinstance(loaded, list):
             existing = loaded
-    merged, new_written, conflicts = plan_module_automation(
-        existing, entry_uid, expected, written, label, category_id, force
-    )
+    merged = existing
+    results = []
+    for entry_uid, expected, written, label in jobs:
+        merged, new_written, conflicts = plan_module_automation(merged, entry_uid, expected, written, label, None, force)
+        results.append((new_written, conflicts))
     if merged != existing:
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write(dump(merged))
-    return new_written, conflicts
+        # In einem Zug ersetzen: ein Abbruch hinterlässt nie eine halbe Datei
+        write_utf8_file_atomic(path, dump(merged))
+    return results
 
 
 # Wörter für die Aktions-Aliase, z. B. "Lautsprecher umschalten"
@@ -404,12 +409,8 @@ async def _assign_category(hass: HomeAssistant, entry_uid: str) -> None:
         registry.async_update_entity(entity_id, categories={**entity.categories, "automation": category_id})
 
 
-async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force: bool = False) -> None:
-    """Die Verknüpfungen des Eingangsmoduls in die Automation schreiben.
-
-    Ergänzt und aktualisiert nur, was die Integration selbst geschrieben hat. Eigene Änderungen
-    an der Automation bleiben erhalten; Abweichungen werden als Meldung angezeigt.
-    """
+def _expected_parts(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, tuple[dict, dict]]:
+    """Auslöser und Zweige aus den Verknüpfungen eines Moduls: {trigger_id: (auslöser, zweig)}."""
     entry_uid = entry.unique_id or ""
     bindings = entry.options.get("bindings", [])
     multi = multi_channels(bindings)
@@ -463,25 +464,41 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
             starts[tid] = hold_start(held, [s for s in sensors if s != held], long_event)
     for tid, (actions, holds) in parts.items():
         expected[tid][1]["sequence"] = join_holds(actions, starts.get(tid, []), holds)
-    path = hass.config.path("automations.yaml")
-    written = entry.options.get("written", {})
-    new_written, conflicts = await hass.async_add_executor_job(
-        _write_automations, path, entry_uid, expected, written, entry.title or entry_uid, None, force
-    )
-    hass.config_entries.async_update_entry(entry, options={**entry.options, "written": new_written})
-    if conflicts:
-        await hass.services.async_call(
-            "persistent_notification",
-            "create",
-            {
-                "title": "xtreme house: Automation",
-                "message": "\n".join(conflicts),
-                "notification_id": f"xtreme_house_{entry_uid}_hinweise",
-            },
-        )
-    await hass.services.async_call("automation", "reload", blocking=True)
-    if expected:
-        await _assign_category(hass, entry_uid)
+    return expected
+
+
+async def async_sync_automations(hass: HomeAssistant, entries: list[ConfigEntry], force: bool = False) -> None:
+    """Die Verknüpfungen der Module in ihre Automationen schreiben.
+
+    Ergänzt und aktualisiert nur, was die Integration selbst geschrieben hat. Eigene Änderungen
+    an der Automation bleiben erhalten; Abweichungen werden als Meldung angezeigt.
+    Gelesen, geschrieben und neu geladen wird einmal für alle Module, das dauert bei großen Dateien Sekunden.
+    """
+    if not entries:
+        return
+    async with hass.data.setdefault(SYNC_LOCK, asyncio.Lock()):
+        jobs = [
+            (e.unique_id or "", _expected_parts(hass, e), e.options.get("written", {}), e.title or e.unique_id or "")
+            for e in entries
+        ]
+        path = hass.config.path("automations.yaml")
+        results = await hass.async_add_executor_job(_write_automations, path, jobs, force)
+        for entry, (entry_uid, _, _, _), (new_written, conflicts) in zip(entries, jobs, results):
+            hass.config_entries.async_update_entry(entry, options={**entry.options, "written": new_written})
+            if conflicts:
+                await hass.services.async_call(
+                    "persistent_notification",
+                    "create",
+                    {
+                        "title": "xtreme house: Automation",
+                        "message": "\n".join(conflicts),
+                        "notification_id": f"xtreme_house_{entry_uid}_hinweise",
+                    },
+                )
+        await hass.services.async_call("automation", "reload", blocking=True)
+        for entry_uid, expected, _, _ in jobs:
+            if expected:
+                await _assign_category(hass, entry_uid)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
