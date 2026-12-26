@@ -40,7 +40,7 @@ Die Integration mit beiden Modulen und einem neu gefundenen DC-Dimmer:
 - Optional: Firmware [DC-Dimmer](https://github.com/dr-apple/xtreme-house-dc-dimmer), getestet mit 0.2.21
 - Optional: Firmware [xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) für den Shelly 2.5, zwei Relais oder ein Rollladen mit zwei Eingängen. Ab Firmware 0.1.4 ist die Integration ab 0.1.46 nötig
 - Optional: Firmware [iPlug S60](https://github.com/dr-apple/xtreme-house-iplug-s60) für den Zwischenstecker Sonoff S60, mit Leistungsmessung und Bluetooth-Proxy. Nötig ist die Integration ab 0.1.47
-- Optional: Firmware [IR Bridge](https://github.com/dr-apple/xtreme-house-ir-bridge) für einen Wemos D1 mini mit IR-Empfänger und Sendediode. Gelernte Tasten der Fernbedienung lassen sich wie Taster verknüpfen (`single`, `long`), ein Taster am Eingangsmodul kann einen IR-Befehl senden. Nötig ist die Integration ab 0.1.48. Bisher nur mit automatischen Tests geprüft
+- Optional: Firmware [IR Bridge](https://github.com/dr-apple/xtreme-house-ir-bridge) für einen Wemos D1 mini mit IR-Empfänger und Sendediode. Gelernte Tasten der Fernbedienung lassen sich wie Taster verknüpfen (`single`, `long`), ein Taster am Eingangsmodul kann einen IR-Befehl senden. Nötig ist die Integration ab 0.1.48. Der kurze Druck ist mit echter Fernbedienung getestet, `long` und das Senden per Taster noch nicht
 
 ## Installation
 
