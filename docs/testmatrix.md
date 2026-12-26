@@ -193,5 +193,5 @@ Zusätzlich zu den 100 Testfällen, mit Integration 0.1.48 und IR-Bridge-Firmwar
 | Test | Erwartet | Ergebnis |
 | --- | --- | --- |
 | Taste der Fernbedienung einzeln (Bambu Lampe Rot), Ziel Testlampe 1, Aktion `full` | Lampe geht an, beim nächsten Druck aus | OK am 26.12.2026, vier Drücke mit echter Fernbedienung |
-| Taste der Fernbedienung lang | Ziel reagiert auf den langen Druck | nicht getestet |
+| Taste der Fernbedienung lang (Bambu Lampe Grün), Ziel Testlampe 1, Aktion `dim_auto` | Lampe dimmt, solange die Taste gehalten wird, und bleibt beim Loslassen stehen | OK am 26.12.2026 mit echter Fernbedienung |
 | Taster am Eingangsmodul sendet einen IR-Befehl | Gerät reagiert auf den Befehl | nicht getestet |
