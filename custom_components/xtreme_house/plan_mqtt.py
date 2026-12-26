@@ -12,7 +12,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .plan import parse_info, parse_plan, same_plan
 
-READ_S = 5  # die gespeicherten Nachrichten kommen sofort, mehr Zeit nur für einen langsamen Broker
+READ_S = 20  # sonst unter 1 s, direkt nach einem Neustart von Home Assistant deutlich länger
 WRITE_S = 10  # das Gerät bestätigt mit dem neuen Stand, eine Update-Prüfung kann es einige Sekunden aufhalten
 
 
