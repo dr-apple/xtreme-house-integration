@@ -40,7 +40,7 @@ The integration with both modules and a newly found DC dimmer:
 - Input module firmware `xh16io` 0.1.13 or newer, tested with 0.1.27
 - Relay module firmware `relais16` 0.1.21 or newer, tested with 0.1.28
 - Optional: [DC dimmer](https://github.com/dr-apple/xtreme-house-dc-dimmer) firmware, tested with 0.2.21
-- Optional: [xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) firmware for the Shelly 2.5, two relays or one blind with two inputs. Firmware 0.1.4 and later needs integration 0.1.46 or later
+- Optional: [xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) firmware for the Shelly 2.5, two relays or one blind with two inputs. Firmware 0.1.4 and later needs integration 0.1.46 or later. From 0.1.53 it has a single entry, link the buttons using its gear icon. An existing *Eingänge* (inputs) entry is taken over including its links
 - Optional: [iPlug S60](https://github.com/dr-apple/xtreme-house-iplug-s60) firmware for the Sonoff S60 smart plug, with power metering and Bluetooth proxy. Needs integration 0.1.47 or later
 - Optional: [IR Bridge](https://github.com/dr-apple/xtreme-house-ir-bridge) firmware for a Wemos D1 mini with IR receiver and IR LED. Learned buttons of a remote can be linked like wall buttons (`single`, `long`), a button on the input module can send an IR command. Needs integration 0.1.48 or later. Short and long press are tested with a real remote, sending from a push button is not yet
 
@@ -161,7 +161,11 @@ data:
 
 ## Schedule
 
-From 0.1.51, for modules with a timer (so far [xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) from firmware 0.1.9): gear icon of the module → *Schedule*. Add, change or delete switching times with weekdays, time and action.
+From 0.1.51, for modules with a timer (so far [xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) from firmware 0.1.9). Open the device in Home Assistant and click *Visit* (from 0.1.53). On the schedule page you add, change, pause or delete switching times with weekdays, time and action:
+
+![Schedule page](docs/images/screenshot-zeitplan.jpg)
+
+This also works away from home. The *Web interface* button at the top right leads to the device itself and only works in your home network. A simple version is available from the gear icon of the module under *Schedule*. Users without administrator rights reach the page at `/xtreme-house`, for example through a dashboard link.
 
 The plan is stored in the device and runs without Home Assistant. Changes made in the web interface of the module show up here and the other way round. If the device is offline, Home Assistant rejects the change.
 

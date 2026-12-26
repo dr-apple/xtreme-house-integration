@@ -47,7 +47,8 @@ class Device:
 
     def _payload(self, topic):
         return {"plan/state": json.dumps(self.plan), "plan/info": json.dumps(self.info),
-                "availability": "online" if self.online else "offline"}[topic]
+                "availability": "online" if self.online else "offline",
+                "fw/state": '{"installed_version":"0.1.9","ip":"192.168.0.9"}'}[topic]
 
     def report(self, topic, action=None):
         msg = type("Msg", (), {"topic": f"{KEY}/{topic}", "payload": self._payload(topic)})()

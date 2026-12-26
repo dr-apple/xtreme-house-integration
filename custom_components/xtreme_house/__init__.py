@@ -39,9 +39,10 @@ from .binding import (
 from .const import DOMAIN, SOURCE_DISCOVERY, SYNC_LOCK
 from .discovery import async_find_modules
 from .entity_ids import EntityIds
-from .firmware import is_ir
+from .firmware import input_key, is_input_part, is_ir
 from .grouping import MANUFACTURER, channel_name
 from .plan import ACTION_NAMES, DAYS, check_slots, from_service, to_service
+from .panel import async_link_devices, async_setup_panel
 from .plan_mqtt import PlanLink, has_plan
 
 _LOGGER = logging.getLogger(__name__)
@@ -88,14 +89,25 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     @callback
     def _devices_changed(_event: Event) -> None:
+        async_link_devices(hass)
         hass.async_create_task(async_check_new_modules(hass))
 
     @callback
     def _started(_event: Event) -> None:
+        async_link_devices(hass)
         hass.async_create_task(async_check_new_modules(hass))
 
     hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, _devices_changed)
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _started)
+
+    @callback
+    def _entity_added(event: Event) -> None:
+        # Die Zeitschaltuhr kommt mit einem Firmware-Update dazu
+        if event.data["action"] == "create":
+            async_link_devices(hass)
+
+    hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, _entity_added)
+    await async_setup_panel(hass)
 
     async def _sync_service(_call: ServiceCall) -> None:
         """Automationen nur auf ausdrücklichen Aufruf neu schreiben (überschreibt Änderungen!)."""
@@ -173,7 +185,7 @@ async def async_check_new_modules(hass: HomeAssistant) -> None:
     store = hass.data.setdefault(DOMAIN, {"asked": set()})
     configured = {entry.unique_id for entry in hass.config_entries.async_entries(DOMAIN)}
     for module in async_find_modules(hass):
-        if module.key in configured or module.key in store["asked"]:
+        if module.key in configured or module.key in store["asked"] or is_input_part(module.key):
             continue
         store["asked"].add(module.key)
         hass.async_create_task(
@@ -492,7 +504,7 @@ async def _assign_category(hass: HomeAssistant, entry_uid: str) -> None:
 
 def _expected_parts(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, tuple[dict, dict]]:
     """Auslöser und Zweige aus den Verknüpfungen eines Moduls: {trigger_id: (auslöser, zweig)}."""
-    entry_uid = entry.unique_id or ""
+    entry_uid = input_key(entry.unique_id or "")
     bindings = entry.options.get("bindings", [])
     multi = multi_channels(bindings)
     expected: dict[str, tuple[dict, dict]] = {}
@@ -559,7 +571,7 @@ async def async_sync_automations(hass: HomeAssistant, entries: list[ConfigEntry]
         return
     async with hass.data.setdefault(SYNC_LOCK, asyncio.Lock()):
         jobs = [
-            (e.unique_id or "", _expected_parts(hass, e), e.options.get("written", {}), e.title or e.unique_id or "")
+            (input_key(e.unique_id or ""), _expected_parts(hass, e), e.options.get("written", {}), e.title or e.unique_id or "")
             for e in entries
         ]
         path = hass.config.path("automations.yaml")
@@ -582,6 +594,26 @@ async def async_sync_automations(hass: HomeAssistant, entries: list[ConfigEntry]
                 await _assign_category(hass, entry_uid)
 
 
+@callback
+def _merge_input_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Bis 0.1.52 hatten die Eingänge des 2.5 einen eigenen Eintrag. Seine Verknüpfungen ziehen zum Gerät um."""
+    key = (entry.unique_id or "").removesuffix("_in")
+    main = next((e for e in hass.config_entries.async_entries(DOMAIN) if e.unique_id == key), None)
+    if main is None:
+        hass.config_entries.async_update_entry(
+            entry, unique_id=key, title=entry.title.removesuffix(" Eingänge"), data={**entry.data, "key": key}
+        )
+        return
+    bindings = list(main.options.get("bindings", []))
+    bindings += [b for b in entry.options.get("bindings", []) if b not in bindings]
+    written = {**entry.options.get("written", {}), **main.options.get("written", {})}
+    hass.config_entries.async_update_entry(
+        main, options={**entry.options, **main.options, "bindings": bindings, "written": written}
+    )
+    # Erst wenn dieser Eintrag fertig eingerichtet ist, die Automation bleibt dabei unberührt
+    hass.async_create_task(hass.config_entries.async_remove(entry.entry_id))
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Modul einrichten. Automationen werden NICHT automatisch geschrieben.
 
@@ -589,6 +621,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     an den Automationen beim Start oder Speichern nie überschrieben werden.
     """
     hass.data.setdefault(DOMAIN, {"asked": set()})
+    if is_input_part(entry.unique_id or ""):
+        _merge_input_entry(hass, entry)
+    else:
+        async_link_devices(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
@@ -603,4 +639,5 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     from .update import async_restore_firmware_entity
 
     async_restore_firmware_entity(hass, entry)
+    async_link_devices(hass, removed=entry.unique_id)
 

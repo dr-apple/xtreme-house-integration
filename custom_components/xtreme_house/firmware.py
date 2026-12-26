@@ -42,8 +42,13 @@ def _type_of(key: str) -> str | None:
     return next((t for t in _TYPES if key == t or key.startswith((f"{t}-", f"{t}_"))), None)
 
 
-def _is_input_part(key: str) -> bool:
+def is_input_part(key: str) -> bool:
     return _type_of(key) in _SPLIT and key.endswith("_in")
+
+
+def input_key(key: str) -> str:
+    """Kennung der Eingänge eines Moduls. Der 2.5 hat einen Eintrag, seine Eingänge heißen aber <kennung>_in."""
+    return f"{key}_in" if _type_of(key) in _SPLIT and not is_input_part(key) else key
 
 
 def is_own_button(ident: str) -> bool:
@@ -53,13 +58,13 @@ def is_own_button(ident: str) -> bool:
 
 def repo_for(key: str) -> str | None:
     """GitHub-Repo der Firmware eines Moduls. Bei getrennter Anmeldung gehört sie zu den Ausgängen."""
-    kind = None if _is_input_part(key) else _type_of(key)
+    kind = None if is_input_part(key) else _type_of(key)
     return _TYPES[kind][0] if kind else None
 
 
 def has_inputs(key: str) -> bool:
     kind = _type_of(key)
-    return _is_input_part(key) if kind in _SPLIT else kind not in _OUTPUT_ONLY
+    return kind not in _OUTPUT_ONLY
 
 
 def is_ir(key: str) -> bool:

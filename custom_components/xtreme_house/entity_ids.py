@@ -22,6 +22,7 @@ from homeassistant.helpers.storage import Store
 
 from .automations import module_automation_id, rename_in_module
 from .const import DOMAIN, SYNC_LOCK
+from .firmware import input_key
 from .grouping import MANUFACTURER
 from .naming import find_ids, matches, object_id, replace_ids
 
@@ -206,7 +207,7 @@ class EntityIds:
         """Eigene Verknüpfungen und Automationen auf die neuen IDs umstellen, sonst nichts daran ändern."""
         entries = [e for e in self.hass.config_entries.async_entries(DOMAIN) if e.unique_id]
         async with self.hass.data.setdefault(SYNC_LOCK, asyncio.Lock()):
-            written = {e.unique_id: e.options.get("written", {}) for e in entries}
+            written = {input_key(e.unique_id): e.options.get("written", {}) for e in entries}
             if automations:
                 path = self.hass.config.path("automations.yaml")
                 written = await self.hass.async_add_executor_job(_rewrite, path, written, renames)
@@ -215,7 +216,7 @@ class EntityIds:
                 if "bindings" in options:
                     options["bindings"] = replace_ids(options["bindings"], renames)
                 if "written" in options:
-                    options["written"] = written[entry.unique_id]
+                    options["written"] = written[input_key(entry.unique_id)]
                 if options != dict(entry.options):
                     self.hass.config_entries.async_update_entry(entry, options=options)
             if automations:
@@ -225,7 +226,7 @@ class EntityIds:
     async def _usages(self, ids: set[str]) -> tuple[dict[str, set[str]], set[str]]:
         """Returns: ({ID: fremde Fundstellen}, IDs in eigenen Automationen)."""
         hass = self.hass
-        own_autos = {module_automation_id(e.unique_id) for e in hass.config_entries.async_entries(DOMAIN) if e.unique_id}
+        own_autos = {module_automation_id(input_key(e.unique_id)) for e in hass.config_entries.async_entries(DOMAIN) if e.unique_id}
         sources: list[tuple[str, object, bool]] = []
         for domain, label in (("automation", "Automation"), ("script", "Skript")):
             for entity in getattr(hass.data.get(domain), "entities", ()):

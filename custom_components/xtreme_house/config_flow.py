@@ -24,7 +24,7 @@ from homeassistant.helpers.selector import (
 from .binding import ACTIONS, HOLD_RUN_ACTIONS, MODES, action_for, make_binding
 from .const import CONF_WEB_PASSWORD, DOMAIN
 from .discovery import async_find_modules
-from .firmware import has_inputs, is_ir
+from .firmware import has_inputs, input_key, is_input_part, is_ir
 from .grouping import refresh_kinds, suggest_targets
 from .plan import ACTION_NAMES, DAY_NAMES, WITH_VALUE, check_slots, slot_text
 from .plan_mqtt import PlanLink, has_plan
@@ -91,7 +91,7 @@ class XtremeHouseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input: dict | None = None) -> FlowResult:
         """Manuell: ein Modul aus der Liste wählen."""
         configured = {entry.unique_id for entry in self._async_current_entries()}
-        modules = [m for m in async_find_modules(self.hass) if m.key not in configured]
+        modules = [m for m in async_find_modules(self.hass) if m.key not in configured and not is_input_part(m.key)]
         if not modules:
             return self.async_abort(reason="no_new_modules")
         if user_input is not None:
@@ -112,8 +112,9 @@ class XtremeHouseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(self._key)
         self._abort_if_unique_id_configured()
         if user_input is not None:
-            if not has_inputs(self._key):
-                # Relais und Dimmer haben keine Taster zum Zuordnen
+            if not has_inputs(self._key) or input_key(self._key) != self._key:
+                # Relais und Dimmer haben keine Taster zum Zuordnen. Beim 2.5 schalten sie im Gerät,
+                # weitere Verknüpfungen gibt es bei Bedarf über das Zahnrad
                 return self.async_create_entry(title=self._name, data={"key": self._key}, options={"bindings": []})
             return await self.async_step_setup_mode()
         return self.async_show_form(
@@ -529,7 +530,7 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
     def _own_module(self):
         """Das Modul dieses Eintrags (der Taster)."""
         for module in async_find_modules(self.hass):
-            if module.key == self.config_entry.unique_id:
+            if module.key == input_key(self.config_entry.unique_id or ""):
                 return module
         return None
 

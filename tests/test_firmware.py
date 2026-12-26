@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "xtreme_house"))
 
 from firmware import (  # noqa: E402
-    BOUNDARY, Release, has_inputs, image_error, is_own_button, multipart, needs_restart, parse_release, parse_state, repo_for, version_tuple,
+    BOUNDARY, Release, has_inputs, image_error, input_key, is_own_button, multipart, needs_restart, parse_release, parse_state, repo_for, version_tuple,
 )
 
 REPO = "dr-apple/xtreme-house-dc-dimmer"
@@ -20,13 +20,14 @@ class FirmwareTest(unittest.TestCase):
         for key, name, inputs in (
             ("xh16io", "16-channel-io", True), ("xh16io-flur", "16-channel-io", True),
             ("relais16-16-channel-relai", "16-channel-relay", False), ("xhdc_60019466e2bf", "dc-dimmer", False),
-            ("xh25_788139", "2.5", False), ("xhs60_a1b2c3", "iplug-s60", False), ("xhir_a1b2c3", "ir-bridge", True),
+            ("xh25_788139", "2.5", True), ("xhs60_a1b2c3", "iplug-s60", False), ("xhir_a1b2c3", "ir-bridge", True),
         ):
             self.assertEqual(repo_for(key), f"dr-apple/xtreme-house-{name}")
             self.assertEqual(has_inputs(key), inputs)
         self.assertIsNone(repo_for("xh16iox"))
         self.assertIsNone(repo_for("xh25_788139_in"))
         self.assertTrue(has_inputs("xh25_788139_in"))
+        self.assertEqual([input_key(k) for k in ("xh25_1", "xh25_1_in", "xh16io", "xhir_1")], ["xh25_1_in", "xh25_1_in", "xh16io", "xhir_1"])
         self.assertTrue(is_own_button("xhs60_a1b2c3_in_ch01"))
         self.assertFalse(is_own_button("xhs60_a1b2c3_ch01"))
         self.assertFalse(is_own_button("xh25_788139_in_ch01"))
