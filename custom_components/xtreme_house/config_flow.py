@@ -5,7 +5,12 @@ from __future__ import annotations
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.selector import (
+    BooleanSelector,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -13,6 +18,7 @@ from homeassistant.helpers.selector import (
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
+    TimeSelector,
 )
 
 from .binding import ACTIONS, HOLD_RUN_ACTIONS, MODES, action_for, make_binding
@@ -20,6 +26,8 @@ from .const import CONF_WEB_PASSWORD, DOMAIN
 from .discovery import async_find_modules
 from .firmware import has_inputs, is_ir
 from .grouping import refresh_kinds, suggest_targets
+from .plan import ACTION_NAMES, DAY_NAMES, WITH_VALUE, check_slots, slot_text
+from .plan_mqtt import PlanLink, has_plan
 
 NONE = "none"
 IR_MODES = ("single", "long")
@@ -233,6 +241,8 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
     _channel: int | None = None
     _mode: str | None = None
     _partner: int | None = None
+    _slot: dict | None = None  # Schaltzeit, die gerade bearbeitet wird
+    _slots: list[dict] = []
 
     def _bindings(self) -> list[dict]:
         return refresh_kinds(self.config_entry.options.get("bindings", []), async_find_modules(self.hass))
@@ -240,7 +250,114 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input: dict | None = None) -> FlowResult:
         """Menü: hinzufügen oder entfernen."""
         links = ["mapping", "add_channel", "remove"] if has_inputs(self.config_entry.unique_id or "") else []
+        if has_plan(self.hass, self.config_entry.unique_id or ""):
+            links.insert(0, "schedule")
         return self.async_show_menu(step_id="init", menu_options=[*links, "web_password"])
+
+    async def async_step_schedule(self, user_input: dict | None = None, error: str | None = None) -> FlowResult:
+        """Zeitplan des Geräts: Übersicht, daraus eine Schaltzeit wählen oder eine neue anlegen."""
+        if user_input is not None:
+            choice = user_input["slot"]
+            if choice == "done":
+                return self.async_create_entry(title="", data=dict(self.config_entry.options))
+            self._slot = None if choice == "new" else self._slots[int(choice)]
+            return await self.async_step_schedule_slot()
+        try:
+            async with PlanLink(self.hass, self.config_entry.unique_id) as link:
+                plan, info = link.plan, link.info
+        except HomeAssistantError as err:
+            return self.async_abort(reason="schedule_failed", description_placeholders={"error": str(err)})
+        self._slots = plan["slots"]
+        texts = [slot_text(s, info) for s in self._slots]
+        options = [SelectOptionDict(value=str(i), label=text) for i, text in enumerate(texts)]
+        if len(texts) < info["max"] and info["ch"]:
+            options.append(SelectOptionDict(value="new", label="Neue Schaltzeit"))
+        options.append(SelectOptionDict(value="done", label="Fertig"))
+        overview = "\n".join(f"- {text}" for text in texts) or "Noch keine Schaltzeiten."
+        if not plan["on"]:
+            overview = f"**Die Zeitschaltuhr ist pausiert.**\n\n{overview}"
+        return self.async_show_form(
+            step_id="schedule",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("slot", default="new" if not texts else "done"): SelectSelector(
+                        SelectSelectorConfig(options=options, mode=SelectSelectorMode.LIST)
+                    )
+                }
+            ),
+            description_placeholders={"plan": overview},
+        )
+
+    async def async_step_schedule_slot(self, user_input: dict | None = None) -> FlowResult:
+        """Eine Schaltzeit anlegen, ändern oder löschen. Gespeichert wird sofort im Gerät."""
+        errors: dict[str, str] = {}
+        message = ""
+        info: dict | None = None
+        try:
+            async with PlanLink(self.hass, self.config_entry.unique_id) as link:
+                info = link.info
+                if user_input is not None:
+                    slots = list(link.plan["slots"])
+                    if self._slot is not None:
+                        if self._slot not in slots:
+                            # Inzwischen am Gerät geändert: nichts überschreiben, neue Übersicht zeigen
+                            return await self.async_step_schedule()
+                        slots.remove(self._slot)
+                    try:
+                        if not user_input.get("delete"):
+                            slots.append(_slot_from_form(user_input))
+                        slots = check_slots(slots, info)
+                    except ValueError as err:
+                        errors["base"], message = "schedule_invalid", str(err)
+                    else:
+                        await link.write({"on": link.plan["on"], "slots": slots})
+        except HomeAssistantError as err:
+            errors["base"], message = "schedule_invalid", str(err)
+            if info is None:  # keine Verbindung zum Zeitplan, das Formular lässt sich nicht zeigen
+                return self.async_abort(reason="schedule_failed", description_placeholders={"error": str(err)})
+        if user_input is not None and not errors:
+            return await self.async_step_schedule()
+
+        slot = self._slot or {"on": True, "d": 31, "t": "07:00"}
+        values = user_input or {
+            "days": [str(i) for i in range(7) if slot["d"] >> i & 1],
+            "time": f"{slot['t']}:00",
+            "enabled": slot["on"],
+            **({"target": f"{slot['c']}|{slot['a']}"} if self._slot else {}),
+            **({"position": slot["v"]} if "v" in slot else {}),
+        }
+        targets = [
+            SelectOptionDict(value=f"{c['c']}|{a}", label=f"{c['n']}: {ACTION_NAMES[a]}") for c in info["ch"] for a in c["a"]
+        ]
+        known = {t["value"] for t in targets}
+        if values.get("target") not in known:  # nach einem Wechsel der Betriebsart neu wählen
+            values = {**values, "target": targets[0]["value"]} if targets else values
+        fields: dict = {
+            vol.Required("days", default=values["days"]): SelectSelector(
+                SelectSelectorConfig(
+                    options=[SelectOptionDict(value=str(i), label=name) for i, name in enumerate(DAY_NAMES)],
+                    multiple=True,
+                    mode=SelectSelectorMode.LIST,
+                )
+            ),
+            vol.Required("time", default=values["time"]): TimeSelector(),
+            vol.Required("target", default=values.get("target")): SelectSelector(
+                SelectSelectorConfig(options=targets, mode=SelectSelectorMode.DROPDOWN)
+            ),
+        }
+        if any(a in WITH_VALUE for c in info["ch"] for a in c["a"]):
+            fields[vol.Optional("position", description={"suggested_value": values.get("position", 50)})] = NumberSelector(
+                NumberSelectorConfig(min=0, max=100, step=1, unit_of_measurement="%", mode=NumberSelectorMode.SLIDER)
+            )
+        fields[vol.Required("enabled", default=values["enabled"])] = BooleanSelector()
+        if self._slot is not None:
+            fields[vol.Required("delete", default=False)] = BooleanSelector()
+        return self.async_show_form(
+            step_id="schedule_slot",
+            data_schema=vol.Schema(fields),
+            errors=errors,
+            description_placeholders={"error": message},
+        )
 
     async def async_step_web_password(self, user_input: dict | None = None) -> FlowResult:
         """Passwort der Weboberfläche, damit Home Assistant geschützte Module aktualisieren kann."""
@@ -415,6 +532,21 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
             if module.key == self.config_entry.unique_id:
                 return module
         return None
+
+
+def _slot_from_form(form: dict) -> dict:
+    """Eingaben des Dialogs in die Schreibweise des Geräts bringen."""
+    channel, action = form["target"].split("|")
+    slot = {
+        "on": form["enabled"],
+        "d": sum(1 << int(d) for d in form["days"]),
+        "t": form["time"],
+        "c": int(channel),
+        "a": action,
+    }
+    if action in WITH_VALUE:
+        slot["v"] = form.get("position")
+    return slot
 
 
 def _describe(binding: dict) -> str:

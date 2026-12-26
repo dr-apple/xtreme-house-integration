@@ -23,6 +23,7 @@ Die Integration findet beide Module über MQTT-Discovery, verknüpft jeden Taste
 - **Aktionen:** schalten, Rollläden fahren und stoppen, Rollläden fahren, solange der Taster gehalten wird. Alle Aktionen stehen [unten in der Tabelle](#aktionen).
 - **Eine Automation pro Eingangsmodul** mit sprechenden Namen („Lautsprecher umschalten“, „Rollladen 1 öffnen“) und der Kategorie *xtreme house*.
 - **Entity-IDs aus Raum und Name**, z. B. `switch.kueche_backofen`, siehe [unten](#entity-ids).
+- **Zeitplan** der Zeitschaltuhr im Gerät ansehen und ändern, siehe [unten](#zeitplan).
 - **Firmware-Updates** für alle Module direkt in Home Assistant, siehe [unten](#firmware-updates).
 - **Deine Änderungen bleiben:** Die Integration aktualisiert nur Teile, die sie selbst geschrieben hat. Alles, was du an der Automation geändert hast, bleibt erhalten, und du bekommst eine Meldung, wenn eine Änderung überschrieben worden wäre.
 
@@ -157,6 +158,32 @@ service: xtreme_house.rename_entities
 data:
   apply: true
 ```
+
+## Zeitplan
+
+Ab 0.1.51, für Module mit Zeitschaltuhr (bisher [xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) ab Firmware 0.1.9): Zahnrad des Moduls → *Zeitplan*. Dort legst du Schaltzeiten mit Wochentagen, Uhrzeit und Aktion an, änderst oder löschst sie.
+
+Der Plan liegt im Gerät und läuft auch ohne Home Assistant. Änderungen in der Weboberfläche des Moduls erscheinen hier und umgekehrt. Ist das Gerät offline, lehnt Home Assistant die Änderung ab.
+
+Für Automationen gibt es zwei Dienste: `xtreme_house.get_schedule` liest den Plan, `xtreme_house.set_schedule` ersetzt ihn oder pausiert ihn mit `enabled: false`. Beispiel für den Urlaub:
+
+```yaml
+action: xtreme_house.set_schedule
+data:
+  device_id: <Gerät>
+  slots:
+    - days: [mon, tue, wed, thu, fri]
+      time: "06:45"
+      action: open
+    - days: [sat, sun]
+      time: "08:30"
+      action: pos
+      position: 50
+    - time: "21:30"
+      action: close
+```
+
+`action` ist `on`, `off`, `open`, `close`, `pos` oder `dim`, ohne `days` gilt die Zeit täglich, bei mehreren Kanälen kommt `channel` dazu.
 
 ## Firmware-Updates
 

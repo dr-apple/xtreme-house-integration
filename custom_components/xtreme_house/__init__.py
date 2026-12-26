@@ -10,6 +10,8 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import Event, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
@@ -39,6 +41,8 @@ from .discovery import async_find_modules
 from .entity_ids import EntityIds
 from .firmware import is_ir
 from .grouping import MANUFACTURER, channel_name
+from .plan import ACTION_NAMES, DAYS, check_slots, from_service, to_service
+from .plan_mqtt import PlanLink, has_plan
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -51,6 +55,31 @@ TEST_DIMMER_UID = "xhdc_60019466e2bf"
 
 # Plattformen, auf denen Kanal-Geräte der Relais-Firmware als Entität liegen können
 _CHANNEL_DOMAINS = ("switch", "light", "fan", "siren", "valve", "lock")
+
+
+def _time_text(value: object) -> str:
+    """Uhrzeit als HH:MM. YAML liest 06:45 ohne Anführungszeichen als Text, 12:30 aber als Zahl (Minuten)."""
+    if isinstance(value, int) and not isinstance(value, bool) and 0 <= value < 1440:
+        return f"{value // 60:02d}:{value % 60:02d}"
+    return cv.time(value).strftime("%H:%M")
+
+
+SET_SCHEDULE = vol.Schema(
+    {
+        vol.Required("device_id"): cv.string,
+        vol.Optional("enabled"): cv.boolean,
+        vol.Optional("slots"): [
+            {
+                vol.Optional("days"): vol.All(cv.ensure_list, vol.Length(min=1), [vol.In(DAYS)]),
+                vol.Required("time"): _time_text,
+                vol.Optional("channel", default=1): cv.positive_int,
+                vol.Required("action"): vol.In(list(ACTION_NAMES)),
+                vol.Optional("position"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
+                vol.Optional("enabled", default=True): cv.boolean,
+            }
+        ],
+    }
+)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -100,7 +129,43 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         schema=vol.Schema({vol.Optional("apply", default=False): bool}),
         supports_response=SupportsResponse.OPTIONAL,
     )
+
+    async def _get_schedule(call: ServiceCall) -> ServiceResponse:
+        async with PlanLink(hass, _plan_key(hass, call.data["device_id"])) as link:
+            return {"enabled": link.plan["on"], "slots": [to_service(s) for s in link.plan["slots"]]}
+
+    async def _set_schedule(call: ServiceCall) -> None:
+        """Zeitplan ersetzen und/oder pausieren. Was nicht angegeben ist, bleibt."""
+        async with PlanLink(hass, _plan_key(hass, call.data["device_id"])) as link:
+            plan = dict(link.plan)
+            plan["on"] = call.data.get("enabled", plan["on"])
+            if "slots" in call.data:
+                try:
+                    plan["slots"] = check_slots([from_service(s) for s in call.data["slots"]], link.info)
+                except ValueError as err:
+                    raise ServiceValidationError(str(err)) from err
+            await link.write(plan)
+
+    hass.services.async_register(
+        DOMAIN,
+        "get_schedule",
+        _get_schedule,
+        schema=vol.Schema({vol.Required("device_id"): cv.string}),
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(DOMAIN, "set_schedule", _set_schedule, schema=SET_SCHEDULE)
     return True
+
+
+def _plan_key(hass: HomeAssistant, device_id: str) -> str:
+    """Kennung des Moduls, zu dem ein Gerät gehört. Auch das Gerät eines einzelnen Kanals zählt."""
+    device = dr.async_get(hass).async_get(device_id)
+    if device and device.manufacturer == MANUFACTURER:
+        idents = [ident for domain, ident in device.identifiers if domain == "mqtt"]
+        for key in [k for i in idents for k in (i, i.rpartition("_")[0])]:
+            if key and has_plan(hass, key):
+                return key
+    raise ServiceValidationError("Dieses Gerät hat keine Zeitschaltuhr")
 
 
 async def async_check_new_modules(hass: HomeAssistant) -> None:

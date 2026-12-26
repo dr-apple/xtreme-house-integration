@@ -24,6 +24,7 @@ The integration finds both modules through MQTT discovery, lets you link every b
 - **One automation per input module** with aliases ("Lautsprecher umschalten", "Rollladen 1 öffnen") and the category *xtreme house*.
 - **Your changes are kept:** The integration only updates parts it wrote itself. Anything you changed in the automation stays as it is, and you get a notification when a change would have been overwritten.
 - **Entity IDs from room and name**, e.g. `switch.kueche_backofen`, see [below](#entity-ids).
+- **Schedule** of the timer in the device, view and edit it, see [below](#schedule).
 - **Firmware updates** for all modules directly in Home Assistant, see [below](#firmware-updates).
 
 ## Screenshots
@@ -157,6 +158,32 @@ service: xtreme_house.rename_entities
 data:
   apply: true
 ```
+
+## Schedule
+
+From 0.1.51, for modules with a timer (so far [xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) from firmware 0.1.9): gear icon of the module → *Schedule*. Add, change or delete switching times with weekdays, time and action.
+
+The plan is stored in the device and runs without Home Assistant. Changes made in the web interface of the module show up here and the other way round. If the device is offline, Home Assistant rejects the change.
+
+Two services are available for automations: `xtreme_house.get_schedule` reads the plan, `xtreme_house.set_schedule` replaces it, or pauses it with `enabled: false`. Example for the holidays:
+
+```yaml
+action: xtreme_house.set_schedule
+data:
+  device_id: <device>
+  slots:
+    - days: [mon, tue, wed, thu, fri]
+      time: "06:45"
+      action: open
+    - days: [sat, sun]
+      time: "08:30"
+      action: pos
+      position: 50
+    - time: "21:30"
+      action: close
+```
+
+`action` is `on`, `off`, `open`, `close`, `pos` or `dim`. Without `days` the time applies every day, devices with several channels also take `channel`.
 
 ## Firmware updates
 

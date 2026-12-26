@@ -21,3 +21,41 @@ rename_entities:
       default: false
       selector:
         boolean:
+
+get_schedule:
+  name: Zeitplan lesen
+  description: Gibt die Schaltzeiten der Zeitschaltuhr eines Geräts zurück.
+  fields:
+    device_id:
+      name: Gerät
+      required: true
+      selector:
+        device:
+          filter:
+            - manufacturer: xtreme house
+
+set_schedule:
+  name: Zeitplan setzen
+  description: >-
+    Ersetzt die Schaltzeiten der Zeitschaltuhr im Gerät oder pausiert sie. Nicht angegebene Felder bleiben unverändert.
+  fields:
+    device_id:
+      name: Gerät
+      required: true
+      selector:
+        device:
+          filter:
+            - manufacturer: xtreme house
+    enabled:
+      name: Zeitschaltuhr an
+      description: Aus pausiert alle Schaltzeiten.
+      selector:
+        boolean:
+    slots:
+      name: Schaltzeiten
+      description: >-
+        Alle Schaltzeiten, die vorhandenen werden ersetzt. days (mon bis sun, ohne Angabe täglich), time, channel (ohne
+        Angabe 1), action (on, off, open, close, pos, dim), position in Prozent bei pos und dim, enabled.
+      example: '[{"days": ["mon", "tue"], "time": "06:45", "action": "open"}]'
+      selector:
+        object:

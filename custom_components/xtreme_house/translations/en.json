@@ -27,6 +27,7 @@
       "init": {
         "title": "Taster links",
         "menu_options": {
+          "schedule": "Schedule",
           "mapping": "Assign to other modules",
           "add_channel": "Add link",
           "remove": "Remove link",
@@ -170,15 +171,39 @@
         "data": {
           "web_password": "Password"
         }
+      },
+      "schedule": {
+        "title": "Timer",
+        "description": "The switching times are stored in the device and run without Home Assistant.\n\n{plan}",
+        "data": {
+          "slot": "Edit"
+        }
+      },
+      "schedule_slot": {
+        "title": "Switching time",
+        "description": "The device applies the change as soon as you save.",
+        "data": {
+          "days": "Weekdays",
+          "time": "Time",
+          "target": "Action",
+          "position": "Position or brightness",
+          "enabled": "Active",
+          "delete": "Delete this switching time"
+        },
+        "data_description": {
+          "position": "Only used for the actions position and brightness."
+        }
       }
     },
     "abort": {
       "no_channels": "This module has no channels to link.",
-      "no_bindings": "No links yet."
+      "no_bindings": "No links yet.",
+      "schedule_failed": "The schedule is not available right now: {error}"
     },
     "error": {
       "action_mismatch": "The action does not fit all selected outputs.",
-      "kombi_hold": "A combo does not report a release, so actions that run while holding do not work here."
+      "kombi_hold": "A combo does not report a release, so actions that run while holding do not work here.",
+      "schedule_invalid": "{error}"
     }
   }
 }

@@ -155,6 +155,7 @@
       "init": {
         "title": "Taster-Verknüpfungen",
         "menu_options": {
+          "schedule": "Zeitplan",
           "mapping": "Zuordnung zu anderen Modulen",
           "add_channel": "Verknüpfung hinzufügen",
           "remove": "Verknüpfung entfernen",
@@ -298,15 +299,39 @@
         "data": {
           "web_password": "Passwort"
         }
+      },
+      "schedule": {
+        "title": "Zeitschaltuhr",
+        "description": "Die Schaltzeiten liegen im Gerät und laufen auch ohne Home Assistant.\n\n{plan}",
+        "data": {
+          "slot": "Bearbeiten"
+        }
+      },
+      "schedule_slot": {
+        "title": "Schaltzeit",
+        "description": "Beim Speichern übernimmt das Gerät die Änderung sofort.",
+        "data": {
+          "days": "Wochentage",
+          "time": "Uhrzeit",
+          "target": "Aktion",
+          "position": "Position oder Helligkeit",
+          "enabled": "Aktiv",
+          "delete": "Diese Schaltzeit löschen"
+        },
+        "data_description": {
+          "position": "Zählt nur bei den Aktionen Position und Helligkeit."
+        }
       }
     },
     "abort": {
       "no_channels": "Dieses Modul hat keine Kanäle zum Verknüpfen.",
-      "no_bindings": "Noch keine Verknüpfungen."
+      "no_bindings": "Noch keine Verknüpfungen.",
+      "schedule_failed": "Der Zeitplan ist gerade nicht erreichbar: {error}"
     },
     "error": {
       "action_mismatch": "Die Aktion passt nicht zu allen gewählten Ausgängen.",
-      "kombi_hold": "Kombi meldet kein Loslassen. Aktionen, die beim Halten laufen, gehen hier nicht."
+      "kombi_hold": "Kombi meldet kein Loslassen. Aktionen, die beim Halten laufen, gehen hier nicht.",
+      "schedule_invalid": "{error}"
     }
   }
 }
