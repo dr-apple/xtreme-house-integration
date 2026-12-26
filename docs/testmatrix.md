@@ -185,3 +185,13 @@ K1 bis K16 sind die Kanäle des Eingangsmoduls.
 | Taster zwischen 0,5 und 0,8 s gehalten: Lampe dimmt kurz und schaltet dann um | nicht belegt | Die Automation beginnt nach 0,5 s mit dem Dimmen, der Eingang wertet bis 0,8 s noch als einfachen Klick | Integration | Behoben in Integration 0.1.42 |
 | Rollladen kurz nach dem Losfahren gestoppt: Home Assistant zeigt „geschlossen“ statt „offen“ | nicht belegt | Das Relaismodul meldete den Zustand vor der neuen Position | Relais-Firmware | Behoben in Relais 0.1.35 |
 | Tastendruck wirkt in Lastphasen verspätet, einmal bis etwa 20 s | nicht belegt | Der Name einer Anzeige in Home Assistant wechselte etwa alle 25 s. Jedes Mal schrieb Home Assistant die ganze Entitätsliste neu | Home Assistant der Testumgebung, nicht xtreme house | Teilweise behoben am 23.12.2026. Zwei weitere Ursachen gefunden, noch offen: Eine andere Integration hält Home Assistant alle 30 min für rund 25 s an, und zeitweise ist der Arbeitsspeicher voll |
+
+## IR Bridge
+
+Zusätzlich zu den 100 Testfällen, mit Integration 0.1.48 und IR-Bridge-Firmware 0.1.0.
+
+| Test | Erwartet | Ergebnis |
+| --- | --- | --- |
+| Taste der Fernbedienung einzeln (Bambu Lampe Rot), Ziel Testlampe 1, Aktion `full` | Lampe geht an, beim nächsten Druck aus | OK am 26.12.2026, vier Drücke mit echter Fernbedienung |
+| Taste der Fernbedienung lang | Ziel reagiert auf den langen Druck | nicht getestet |
+| Taster am Eingangsmodul sendet einen IR-Befehl | Gerät reagiert auf den Befehl | nicht getestet |
