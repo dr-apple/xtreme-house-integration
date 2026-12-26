@@ -20,7 +20,7 @@ class FirmwareTest(unittest.TestCase):
         for key, name, inputs in (
             ("xh16io", "16-channel-io", True), ("xh16io-flur", "16-channel-io", True),
             ("relais16-16-channel-relai", "16-channel-relay", False), ("xhdc_60019466e2bf", "dc-dimmer", False),
-            ("xh25_788139", "2.5", False), ("xhs60_a1b2c3", "iplug-s60", False),
+            ("xh25_788139", "2.5", False), ("xhs60_a1b2c3", "iplug-s60", False), ("xhir_a1b2c3", "ir-bridge", True),
         ):
             self.assertEqual(repo_for(key), f"dr-apple/xtreme-house-{name}")
             self.assertEqual(has_inputs(key), inputs)

@@ -40,6 +40,7 @@ The integration with both modules and a newly found DC dimmer:
 - Optional: [DC dimmer](https://github.com/dr-apple/xtreme-house-dc-dimmer) firmware, tested with 0.2.21
 - Optional: [xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) firmware for the Shelly 2.5, two relays or one blind with two inputs. Firmware 0.1.4 and later needs integration 0.1.46 or later
 - Optional: [iPlug S60](https://github.com/dr-apple/xtreme-house-iplug-s60) firmware for the Sonoff S60 smart plug, with power metering and Bluetooth proxy. Needs integration 0.1.47 or later
+- Optional: [IR Bridge](https://github.com/dr-apple/xtreme-house-ir-bridge) firmware for a Wemos D1 mini with IR receiver and IR LED. Learned buttons of a remote can be linked like wall buttons (`single`, `long`), a button on the input module can send an IR command. Needs integration 0.1.48 or later. Only checked with automated tests so far
 
 ## Installation
 

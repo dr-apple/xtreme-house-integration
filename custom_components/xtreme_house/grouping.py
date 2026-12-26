@@ -14,9 +14,15 @@ from typing import Iterable
 MANUFACTURER = "xtreme house"
 # Modell der Kanal-Geräte des DC-Dimmers. Ihre Kennung endet wie bei Schaltern auf _chNN
 DIMMER_MODEL = "DC-Dimmer"
+# Ihre Kanäle sind gespeicherte IR-Befehle: Empfang als Taster, Senden über einen Knopf
+IR_MODEL = "IR Bridge"
 
 # Kanal-Geräte: <kennung>_ch01 (Schalter) oder <kennung>_rl01 (Rollladen)
 _CHANNEL_ID = re.compile(r"^(?P<base>.+)_(?P<kind>ch|rl)(?P<num>\d{2})$")
+
+# Die IR Bridge legt je Gerätename ein Gerät an, der Raum steckt als Prüfsumme mit in der Kennung: <kennung>_g01_3fa2.
+# Es ist kein eigenes Modul, die Befehle darin gehören zur Bridge
+_IR_GROUP = re.compile(r"^(?P<base>xhir_.+)_g\d{2}(?:_[0-9a-f]{4})?$")
 
 
 @dataclass
@@ -24,7 +30,7 @@ class Channel:
     number: int
     name: str
     area: str | None
-    kind: str  # "ch" = Schalter, "rl" = Rollladen, "dm" = Dimmer-Kanal
+    kind: str  # "ch" = Schalter, "rl" = Rollladen, "dm" = Dimmer-Kanal, "ir" = IR-Befehl
 
 
 @dataclass
@@ -37,7 +43,7 @@ class Module:
 
 
 # Zusätze im Namen der Entitäten eines Kanals, z. B. „Eingang 1 Doppel“
-_PARTS = ("Einzel", "Doppel", "Dreifach", "Lang", "Gekoppelt", "Eingangsart")
+_PARTS = ("Einzel", "Doppel", "Dreifach", "Lang", "Gekoppelt", "Eingangsart", "Empfang")
 # Kennung einer Kanal-Entität: <kennung>_ch01, <kennung>_ch01_single
 _ENTITY_ID = re.compile(r"^(?P<ident>(?P<base>.+)_(?P<kind>ch|rl)\d{2})(?:_.+)?$")
 
@@ -70,6 +76,8 @@ def channel_name(
     if ident is None or ident in idents:
         return device_name
     label = channel_label(entity_name)
+    if any(_IR_GROUP.match(i) for i in idents):
+        return f"{device_name} {label}".strip()
     # Zu-Seite eines Tores: das Gerät gehört dem Nachbarkanal desselben Moduls
     if any((m := _CHANNEL_ID.match(i)) and m["base"] == ident.rpartition("_")[0] for i in idents):
         return f"{device_name} {label}".strip() if with_side else device_name
@@ -87,12 +95,14 @@ def group_devices(devices: Iterable[dict]) -> list[Module]:
         if dev.get("manufacturer") != MANUFACTURER:
             continue
         for ident in dev.get("identifiers", []):
+            if _IR_GROUP.match(ident):
+                continue
             match = _CHANNEL_ID.match(ident)
             if match:
                 key = match["base"]
                 module = modules.setdefault(key, Module(key, key, None, None))
                 is_dimmer = match["kind"] == "ch" and (dev.get("model") or "").startswith(DIMMER_MODEL)
-                kind = "dm" if is_dimmer else match["kind"]
+                kind = "dm" if is_dimmer else "ir" if dev.get("model") == IR_MODEL else match["kind"]
                 module.channels.append(Channel(int(match["num"]), dev.get("name") or ident, dev.get("area"), kind))
             else:
                 key = ident

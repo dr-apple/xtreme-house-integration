@@ -33,6 +33,7 @@ from .binding import (
 )
 from .const import DOMAIN, SOURCE_DISCOVERY
 from .discovery import async_find_modules
+from .firmware import is_ir
 from .grouping import MANUFACTURER, channel_name
 
 _LOGGER = logging.getLogger(__name__)
@@ -110,6 +111,8 @@ def _entity_for(hass: HomeAssistant, module: str, channel: int, kind: str) -> st
         return module if module and module.count(".") == 1 else None
     if kind == "rl":
         return registry.async_get_entity_id("cover", "mqtt", uid)
+    if kind == "ir":
+        return registry.async_get_entity_id("button", "mqtt", f"{uid}_send")
     for domain in _CHANNEL_DOMAINS:
         entity_id = registry.async_get_entity_id(domain, "mqtt", uid)
         if entity_id:
@@ -126,6 +129,7 @@ _SERVICES_BY_DOMAIN: dict[str, dict[str, str]] = {
     # Summer und Tür: Tastendruck entsperrt (Impuls macht die Relais-Firmware)
     "lock": {"toggle": "unlock", "on": "unlock", "off": "lock"},
     "valve": {"toggle": "toggle", "on": "open_valve", "off": "close_valve"},
+    "button": {"toggle": "press"},
     "cover": {"toggle": "toggle", "open": "open_cover", "close": "close_cover", "stop": "stop_cover"},
 }
 # Fallback für Domänen ohne eigene Dienstliste
@@ -412,7 +416,8 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
     expected: dict[str, tuple[dict, dict]] = {}
     parts: dict[str, tuple[list[dict], list[list[dict]]]] = {}
     starts: dict[str, list[dict]] = {}
-    sensors = [s for ch in range(1, 17) if (s := _held_for(hass, entry_uid, ch))]
+    # Bei der IR Bridge ist immer nur eine Taste gedrückt, dort gibt es keine Kombi
+    sensors = [] if is_ir(entry_uid) else [s for ch in range(1, 17) if (s := _held_for(hass, entry_uid, ch))]
     for binding in bindings:
         held = _held_for(hass, entry_uid, binding["channel"])
         if binding["action"] in (*DIM_ACTIONS, *HOLD_ACTIONS):
@@ -434,7 +439,7 @@ async def async_sync_automations(hass: HomeAssistant, entry: ConfigEntry, force:
                 (e for e in (_entity_for(hass, t["module"], t["channel"], t["kind"]) for t in binding["targets"]) if e),
                 "",
             )
-            verb = _VERBS.get(binding["action"], binding["action"])
+            verb = "senden" if target.startswith("button.") else _VERBS.get(binding["action"], binding["action"])
             trig = {**trigger, "id": tid}
             # MQTT-Auslöser (Kombi) haben keine entity_id
             trig_alias = _device_name(hass, trigger["entity_id"]) if "entity_id" in trigger else None

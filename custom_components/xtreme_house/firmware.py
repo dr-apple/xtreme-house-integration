@@ -18,6 +18,7 @@ _TYPES = {
     "xhdc": ("dr-apple/xtreme-house-dc-dimmer", "0.2.23"),
     "xh25": ("dr-apple/xtreme-house-2.5", "0.1.0"),
     "xhs60": ("dr-apple/xtreme-house-iplug-s60", "0.1.0"),
+    "xhir": ("dr-apple/xtreme-house-ir-bridge", "0.1.0"),
 }
 # Diese Geräte melden sich zweimal: <kennung> sind die Ausgänge, <kennung>_in die Eingänge
 _SPLIT = ("xh25",)
@@ -59,6 +60,11 @@ def repo_for(key: str) -> str | None:
 def has_inputs(key: str) -> bool:
     kind = _type_of(key)
     return _is_input_part(key) if kind in _SPLIT else kind not in _OUTPUT_ONLY
+
+
+def is_ir(key: str) -> bool:
+    """IR Bridge: Eingänge sind gespeicherte Fernbedienungs-Befehle. Sie kennt nur kurz und lang."""
+    return _type_of(key) == "xhir"
 
 
 def version_tuple(version: str | None) -> tuple[int, ...]:

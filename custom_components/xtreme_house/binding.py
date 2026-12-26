@@ -14,6 +14,8 @@ ACTIONS_FOR_KIND = {
     "ch": ("toggle", "on", "off"),
     "rl": ("toggle", "open", "close", "stop", "half", "pos_step", "hold_open", "hold_close"),
     "dm": ("toggle", "on", "off", "full", "step", "dim_up", "dim_down", "dim_auto"),
+    # ir: gespeicherter IR-Befehl der IR Bridge, wird gesendet
+    "ir": ("toggle",),
     # ent: beliebige Entity (z. B. Tasmota-Rollladen), module = entity_id
     "ent": ("toggle", "open", "close", "stop", "half", "pos_step", "hold_open", "hold_close"),
 }
@@ -80,13 +82,13 @@ def make_binding(channel: int, mode: str, action: str, targets: list[dict], part
     return binding
 
 
-def action_for(channel: int, kind: str) -> str:
+def action_for(channel: int, kind: str, paired: bool = True) -> str:
     """Aktion für einen Eingangskanal und Zielart.
 
     Rollladen/Tor (rl): ungerade Kanäle = Auf (öffnen), gerade = Zu (schließen).
-    Schalter (ch): umschalten.
+    Schalter (ch): umschalten. paired=False: Kanäle gehören nicht paarweise zusammen (IR-Befehle).
     """
-    if kind == "rl":
+    if kind == "rl" and paired:
         return "open" if channel % 2 else "close"
     return "toggle"
 

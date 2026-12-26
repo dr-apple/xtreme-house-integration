@@ -18,10 +18,11 @@ from homeassistant.helpers.selector import (
 from .binding import ACTIONS, HOLD_RUN_ACTIONS, MODES, action_for, make_binding
 from .const import CONF_WEB_PASSWORD, DOMAIN
 from .discovery import async_find_modules
-from .firmware import has_inputs
+from .firmware import has_inputs, is_ir
 from .grouping import refresh_kinds, suggest_targets
 
 NONE = "none"
+IR_MODES = ("single", "long")
 
 
 def _target_value(module: str, channel: int, kind: str) -> str:
@@ -190,7 +191,7 @@ class XtremeHouseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     continue
                 target = _parse_target(value)
                 bindings.append(
-                    make_binding(channel.number, "single", action_for(channel.number, target["kind"]), [target])
+                    make_binding(channel.number, "single", action_for(channel.number, target["kind"], not is_ir(own.key)), [target])
                 )
             return self.async_create_entry(
                 title=self._name,
@@ -271,7 +272,7 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
                 if value != NONE:
                     target = _parse_target(value)
                     new.append(
-                        make_binding(channel.number, "single", action_for(channel.number, target["kind"]), [target])
+                        make_binding(channel.number, "single", action_for(channel.number, target["kind"], not is_ir(own.key)), [target])
                     )
             return self.async_create_entry(title="", data={**self.config_entry.options, "bindings": kept + new})
 
@@ -320,7 +321,7 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
                 ),
                 vol.Required("mode", default="single"): SelectSelector(
                     SelectSelectorConfig(
-                        options=[SelectOptionDict(value=m, label=m) for m in MODES],
+                        options=[SelectOptionDict(value=m, label=m) for m in (IR_MODES if is_ir(own.key) else MODES)],
                         mode=SelectSelectorMode.DROPDOWN,
                     )
                 ),
