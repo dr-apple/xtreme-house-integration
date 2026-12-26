@@ -5,9 +5,11 @@ from __future__ import annotations
 import asyncio
 import logging
 
+import voluptuous as vol
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
-from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
+from homeassistant.core import Event, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
@@ -32,16 +34,15 @@ from .binding import (
     trigger_id_for,
     unique_id_for,
 )
-from .const import DOMAIN, SOURCE_DISCOVERY
+from .const import DOMAIN, SOURCE_DISCOVERY, SYNC_LOCK
 from .discovery import async_find_modules
+from .entity_ids import EntityIds
 from .firmware import is_ir
 from .grouping import MANUFACTURER, channel_name
 
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = ["update"]
-
-SYNC_LOCK = f"{DOMAIN}_sync"  # zwei Aufrufe gleichzeitig würden sich automations.yaml überschreiben
 
 # Testaufbau: Eingangsmodul, Relais-Modul und Dimmer-Modul (Kennungen aus der Entitätsregistrierung)
 TEST_INPUT_UID = "xh16io"
@@ -84,6 +85,21 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 await async_sync_automations(hass, [entry], force=True)
 
     hass.services.async_register(DOMAIN, "test_belegung", _test_service)
+
+    entity_ids = EntityIds(hass)
+    entity_ids.async_start()
+
+    async def _rename_service(call: ServiceCall) -> ServiceResponse:
+        """Vorhandene Entity-IDs angleichen, ohne apply nur anzeigen."""
+        return await entity_ids.async_all(call.data["apply"])
+
+    hass.services.async_register(
+        DOMAIN,
+        "rename_entities",
+        _rename_service,
+        schema=vol.Schema({vol.Optional("apply", default=False): bool}),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     return True
 
 

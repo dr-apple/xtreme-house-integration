@@ -23,6 +23,7 @@ The integration finds both modules through MQTT discovery, lets you link every b
 - **Actions:** switch, move and stop shutters, move shutters for as long as the button is held. All actions are in the [table below](#actions).
 - **One automation per input module** with aliases ("Lautsprecher umschalten", "Rollladen 1 öffnen") and the category *xtreme house*.
 - **Your changes are kept:** The integration only updates parts it wrote itself. Anything you changed in the automation stays as it is, and you get a notification when a change would have been overwritten.
+- **Entity IDs from room and name**, e.g. `switch.kueche_backofen`, see [below](#entity-ids).
 - **Firmware updates** for all modules directly in Home Assistant, see [below](#firmware-updates).
 
 ## Screenshots
@@ -138,6 +139,24 @@ The actions of a customised automation, some option names were changed by hand h
 | Link removed in the integration | Part removed, unless you changed it |
 
 Use the automation editor for everything the integration does not know, such as dimming other lights, delays or conditions.
+
+## Entity IDs
+
+Entity IDs follow the room and the device name: the plug "Backofen" in the room "Küche" becomes `switch.kueche_backofen` and `sensor.kueche_backofen_leistung`. Umlauts become ae, oe, ue and ss. If the device name already contains the room, it appears only once.
+
+- New devices get the matching ID on their own, a few seconds after they register
+- If you change the name or room on the device or in Home Assistant, the IDs follow. The history is kept
+- The automations of this integration are updated along with them
+- IDs you set yourself stay as they are
+- IDs used in your automations, scripts, dashboards, YAML files or other integrations stay as well. You get a notification with the suggested ID
+
+Devices that existed before version 0.1.50 keep their IDs until their name or room changes. The service converts them all at once. Without `apply` it only shows the list:
+
+```yaml
+service: xtreme_house.rename_entities
+data:
+  apply: true
+```
 
 ## Firmware updates
 

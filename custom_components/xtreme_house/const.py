@@ -4,6 +4,8 @@ DOMAIN = "xtreme_house"
 
 SOURCE_DISCOVERY = "discovery"
 
+SYNC_LOCK = f"{DOMAIN}_sync"  # zwei Schreiber gleichzeitig würden sich automations.yaml überschreiben
+
 # Tastermodi
 MODE_SINGLE = "single"
 MODE_DOUBLE = "double"

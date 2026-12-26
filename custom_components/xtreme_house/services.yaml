@@ -7,3 +7,17 @@ sync_automations:
   description: >-
     Schreibt die Automation des Eingangsmoduls aus der Zuordnung neu. Dabei werden manuelle
     Änderungen an dieser Automation überschrieben. Nur ausführen, wenn das gewollt ist.
+
+rename_entities:
+  name: Entity-IDs angleichen
+  description: >-
+    Bildet die Entity-IDs aller xtreme-house-Geräte neu aus Raum und Gerätename, z. B. switch.kueche_backofen.
+    Ohne "Umbenennen" wird nur die Liste angezeigt. IDs, die in eigenen Automationen, Skripten oder
+    Dashboards stehen, bleiben unverändert.
+  fields:
+    apply:
+      name: Umbenennen
+      description: Die IDs wirklich ändern.
+      default: false
+      selector:
+        boolean:

@@ -218,3 +218,35 @@ def plan_module_automation(
     result["actions"] = [{"choose": out_branches}] if out_branches else []
     merged = [result if a is cur else a for a in existing] if cur is not None else existing + [result]
     return merged, new_written, conflicts
+
+
+def rename_in_module(
+    existing: list[dict], entry_uid: str, written: dict[str, dict], renames: dict[str, str]
+) -> tuple[list[dict], dict[str, dict]]:
+    """Entity-IDs in der Automation eines Moduls ersetzen, sonst nichts.
+
+    Unveränderte Teile gelten danach weiter als von uns geschrieben, eigene Änderungen weiter als eigene.
+    Returns: (neue automations-Liste, neuer written-Stand).
+    """
+    from .naming import replace_ids
+
+    module_id = module_automation_id(entry_uid)
+    cur = next((a for a in existing if a.get("id") == module_id), None)
+    if cur is None:
+        return existing, written
+    new = replace_ids(cur, renames)
+
+    def _prints(auto: dict) -> tuple[dict, dict]:
+        triggers = {t["id"]: fingerprint(normalize_trigger(t)) for t in auto.get("triggers", auto.get("trigger", [])) if "id" in t}
+        choose = [b for act in auto.get("actions", auto.get("action", [])) for b in act.get("choose", [])]
+        return triggers, {tid: fingerprint(b) for b in choose if (tid := _branch_id(b))}
+
+    (old_t, old_b), (new_t, new_b) = _prints(cur), _prints(new)
+    result = {}
+    for tid, state in written.items():
+        t, b = state.get("t"), state.get("b")
+        result[tid] = {
+            "t": new_t[tid] if t is not None and old_t.get(tid) == t else t,
+            "b": new_b[tid] if b is not None and old_b.get(tid) == b else b,
+        }
+    return [new if a is cur else a for a in existing], result

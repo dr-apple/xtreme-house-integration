@@ -22,6 +22,7 @@ Die Integration findet beide Module über MQTT-Discovery, verknüpft jeden Taste
 - **Tastermodi:** einzeln, doppelt, dreifach und lang (nur bei Kanälen mit mehreren Modi).
 - **Aktionen:** schalten, Rollläden fahren und stoppen, Rollläden fahren, solange der Taster gehalten wird. Alle Aktionen stehen [unten in der Tabelle](#aktionen).
 - **Eine Automation pro Eingangsmodul** mit sprechenden Namen („Lautsprecher umschalten“, „Rollladen 1 öffnen“) und der Kategorie *xtreme house*.
+- **Entity-IDs aus Raum und Name**, z. B. `switch.kueche_backofen`, siehe [unten](#entity-ids).
 - **Firmware-Updates** für alle Module direkt in Home Assistant, siehe [unten](#firmware-updates).
 - **Deine Änderungen bleiben:** Die Integration aktualisiert nur Teile, die sie selbst geschrieben hat. Alles, was du an der Automation geändert hast, bleibt erhalten, und du bekommst eine Meldung, wenn eine Änderung überschrieben worden wäre.
 
@@ -138,6 +139,24 @@ Die Aktionen einer angepassten Automation, die Namen der Optionen sind hier teil
 | Verknüpfung in der Integration entfernt | Teil wird entfernt, solange du es nicht geändert hast |
 
 Alles, was die Integration nicht anlegen kann (Dimmen fremder Lampen, Verzögerungen, Bedingungen), baust du im Automations-Editor ein.
+
+## Entity-IDs
+
+Die Entity-IDs folgen Raum und Gerätename: Steckdose „Backofen“ in der „Küche“ wird zu `switch.kueche_backofen` und `sensor.kueche_backofen_leistung`. Umlaute werden zu ae, oe, ue und ss. Steht der Raum schon im Gerätenamen, kommt er nur einmal vor.
+
+- Neue Geräte bekommen die passende ID von selbst, einige Sekunden nach dem Anmelden
+- Änderst du Name oder Raum am Gerät oder in Home Assistant, ziehen die IDs nach. Der Verlauf bleibt erhalten
+- Die Automationen der Integration werden dabei mit umgestellt
+- IDs, die du selbst vergeben hast, bleiben
+- IDs, die in deinen Automationen, Skripten, Dashboards, YAML-Dateien oder anderen Integrationen stehen, bleiben ebenfalls. Du bekommst eine Benachrichtigung mit dem Vorschlag
+
+Geräte, die es vor Version 0.1.50 schon gab, behalten ihre IDs, bis sich Name oder Raum ändern. Mit dem Dienst gleichst du sie auf einmal an. Ohne `apply` zeigt er nur die Liste:
+
+```yaml
+service: xtreme_house.rename_entities
+data:
+  apply: true
+```
 
 ## Firmware-Updates
 
