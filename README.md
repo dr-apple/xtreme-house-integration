@@ -161,7 +161,7 @@ data:
 
 ## Schedule
 
-From 0.1.51, for modules with a timer ([xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) from firmware 0.1.9, [16-channel relay](https://github.com/dr-apple/xtreme-house-16-channel-relay) from 0.1.38). Open the device in Home Assistant and click *Visit* (from 0.1.53). On the schedule page you add, change, pause or delete switching times with weekdays, time and action:
+From 0.1.51, for modules with a timer ([xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) from firmware 0.1.9, [16-channel relay](https://github.com/dr-apple/xtreme-house-16-channel-relay) from 0.1.38, [DC dimmer](https://github.com/dr-apple/xtreme-house-dc-dimmer) from 0.2.26). Open the device in Home Assistant and click *Visit* (from 0.1.53). On the schedule page you add, change, pause or delete switching times with weekdays, time and action:
 
 ![Schedule page](docs/images/screenshot-zeitplan.jpg)
 
