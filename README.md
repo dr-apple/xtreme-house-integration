@@ -144,7 +144,7 @@ Use the automation editor for everything the integration does not know, such as 
 
 ## Entity IDs
 
-Entity IDs follow the room and the device name: the plug "Backofen" in the room "Küche" becomes `switch.kueche_backofen` and `sensor.kueche_backofen_leistung`. Umlauts become ae, oe, ue and ss. If the device name already contains the room, it appears only once.
+Entity IDs follow the room and the device name: the plug "Backofen" in the room "Küche" becomes `switch.kueche_backofen` and `sensor.kueche_backofen_leistung`. Umlauts become ae, oe, ue and ss. If the device name already contains the room, it appears only once. The firmware entity has no number (`update.kueche_backofen_firmware`, from 0.1.56).
 
 - New devices get the matching ID on their own, a few seconds after they register
 - If you change the name or room on the device or in Home Assistant, the IDs follow. The history is kept

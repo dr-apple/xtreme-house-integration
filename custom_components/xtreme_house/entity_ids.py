@@ -43,6 +43,7 @@ class EntityIds:
         self._store: Store = Store(hass, 1, f"{DOMAIN}.entity_ids")
         self._data: dict | None = None
         self._seen: dict[str, str] = {}  # zuletzt vom Gerät gemeldeter Raum je MQTT-Kennung
+        self._kept: set[str] = set()  # Firmware-IDs, die schon benutzt werden und deshalb bleiben
         self._lock = asyncio.Lock()
         self._debounce = Debouncer(hass, _LOGGER, cooldown=WAIT_S, immediate=False, function=self.async_run)
 
@@ -154,8 +155,46 @@ class EntityIds:
             _, used = await self._rename(todo) if todo else ({}, {})
             if used:
                 self._notify(used)
+            if not first:
+                await self._free_firmware_ids()
             if first or json.dumps(self._data, sort_keys=True) != before:
                 await self._store.async_save(self._data)
+
+    async def _free_firmware_ids(self) -> None:
+        """Die abgeschaltete Anzeige aus der Firmware war zuerst da und hält den Namen ohne Nummer. Tauschen."""
+        registry, ids = er.async_get(self.hass), self._data["ids"]
+        todo: dict[str, tuple[er.RegistryEntry, er.RegistryEntry]] = {}
+        for config in self.hass.config_entries.async_entries(DOMAIN):
+            own_id = registry.async_get_entity_id("update", DOMAIN, f"{config.unique_id}_firmware")
+            old_id = registry.async_get_entity_id("update", "mqtt", f"{config.unique_id}_fw")
+            if not own_id or not old_id or own_id in self._kept:
+                continue
+            own, old = registry.async_get(own_id), registry.async_get(old_id)
+            wanted = ids.get(own.id, [None, None])[1]
+            if (
+                wanted
+                and old.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+                and old_id == f"update.{wanted}"
+                and matches(own_id, wanted)
+                and all(ids.get(e.id, [None])[0] == e.entity_id for e in (own, old))  # nicht selbst umbenannt
+            ):
+                todo[own_id] = (own, old)
+        if not todo:
+            return
+        found, in_own = await self._usages({e.entity_id for pair in todo.values() for e in pair})
+        for own_id, (own, old) in todo.items():
+            if {own_id, old.entity_id} & (set(found) | in_own):
+                self._kept.add(own_id)
+                continue
+            free = registry.async_get_available_entity_id("update", old.entity_id.split(".", 1)[1])
+            try:
+                registry.async_update_entity(old.entity_id, new_entity_id=free)
+                ids[old.id][0] = free
+                registry.async_update_entity(own_id, new_entity_id=old.entity_id)
+                ids[own.id][0] = old.entity_id
+            except ValueError as err:
+                _LOGGER.warning("%s konnte nicht in %s umbenannt werden: %s", own_id, old.entity_id, err)
+                self._kept.add(own_id)
 
     async def async_all(self, apply: bool) -> dict:
         """Für den Dienst: den ganzen Bestand angleichen oder nur zeigen, was sich ändern würde."""

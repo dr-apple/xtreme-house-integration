@@ -144,7 +144,7 @@ Alles, was die Integration nicht anlegen kann (Dimmen fremder Lampen, Verzögeru
 
 ## Entity-IDs
 
-Die Entity-IDs folgen Raum und Gerätename: Steckdose „Backofen“ in der „Küche“ wird zu `switch.kueche_backofen` und `sensor.kueche_backofen_leistung`. Umlaute werden zu ae, oe, ue und ss. Steht der Raum schon im Gerätenamen, kommt er nur einmal vor.
+Die Entity-IDs folgen Raum und Gerätename: Steckdose „Backofen“ in der „Küche“ wird zu `switch.kueche_backofen` und `sensor.kueche_backofen_leistung`. Umlaute werden zu ae, oe, ue und ss. Steht der Raum schon im Gerätenamen, kommt er nur einmal vor. Die Firmware-Entität trägt keine Nummer (`update.kueche_backofen_firmware`, ab 0.1.56).
 
 - Neue Geräte bekommen die passende ID von selbst, einige Sekunden nach dem Anmelden
 - Änderst du Name oder Raum am Gerät oder in Home Assistant, ziehen die IDs nach. Der Verlauf bleibt erhalten

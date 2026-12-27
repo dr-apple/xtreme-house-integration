@@ -203,3 +203,54 @@ async def test_service_registered(hass, tmp_path, mqtt_mock):
     assert await xh.async_setup(hass, {})
     result = await hass.services.async_call("xtreme_house", "rename_entities", {}, blocking=True, return_response=True)
     assert result == {"applied": False, "renamed": {}, "used": {}}
+
+
+def _firmware(rig, key="xh1l_1", disabled=True):
+    """Wie im Betrieb: zuerst die Anzeige aus der Firmware, dann die der Integration am selben Gerät."""
+    config = MockConfigEntry(domain="xtreme_house", unique_id=key)
+    config.add_to_hass(rig.hass)
+    device = rig.device(key, "Pumpe", "Labor")
+    rig.entity(device, f"{key}_fw", "update", "Firmware")
+    rig.ent.async_get_or_create(
+        "update", "xtreme_house", f"{key}_firmware", config_entry=config, device_id=device.id,
+        original_name="Firmware", has_entity_name=True, object_id_base="Firmware")
+    if disabled:
+        rig.ent.async_update_entity(rig.id(f"{key}_fw", "update"), disabled_by=er.RegistryEntryDisabler.INTEGRATION)
+    return device, lambda: rig.ent.async_get_entity_id("update", "xtreme_house", f"{key}_firmware")
+
+
+@pytest.mark.parametrize("known", [True, False])
+async def test_firmware_gets_the_name_without_number(rig, known):
+    if not known:
+        await rig.ids.async_run()  # Gerät kommt erst später dazu
+    device, own = _firmware(rig)
+    assert own() == "update.labor_pumpe_firmware_2"
+    await rig.ids.async_run()
+    await rig.ids.async_run()
+    assert own() == "update.labor_pumpe_firmware"
+    assert rig.id("xh1l_1_fw", "update") == "update.labor_pumpe_firmware_3"
+    rig.dev.async_update_device(device.id, name_by_user="Lüfter")  # folgt weiter dem Namen
+    await rig.ids.async_run()
+    assert own() == "update.labor_luefter_firmware"
+
+
+async def test_firmware_name_stays_if_used_renamed_or_enabled(rig, tmp_path):
+    await rig.ids.async_run()
+    (tmp_path / "packages").mkdir()
+    (tmp_path / "packages" / "x.yaml").write_text("e: update.labor_pumpe_firmware_2\n")
+    _, used = _firmware(rig)
+    await rig.ids.async_run()
+    await rig.ids.async_run()
+    assert used() == "update.labor_pumpe_firmware_2"
+    (tmp_path / "packages" / "x.yaml").unlink()
+    rig.ent.async_update_entity(used(), new_entity_id="update.meins")
+    again = EntityIds(rig.hass)
+    await again.async_run()
+    assert used() == "update.meins" and rig.id("xh1l_1_fw", "update") == "update.labor_pumpe_firmware"
+
+
+async def test_firmware_name_stays_if_the_other_is_enabled(rig):
+    await rig.ids.async_run()
+    _, own = _firmware(rig, disabled=False)
+    await rig.ids.async_run()
+    assert own() == "update.labor_pumpe_firmware_2"
