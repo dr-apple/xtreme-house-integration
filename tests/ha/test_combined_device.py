@@ -62,6 +62,20 @@ async def test_two_relays_are_two_devices(hass):
     ]
 
 
+async def test_1l_is_one_device(hass):
+    """xtreme house 1L: ein Relais, beide Eingänge im selben Gerät."""
+    entry = MockConfigEntry(domain="mqtt")
+    entry.add_to_hass(hass)
+    _add(hass, entry, "xh1l_1", "Licht Flur", [
+        ("sensor", "xh1l_1_temp", "Temperatur"), ("number", "xh1l_1_in_hold", "Taster Haltezeit"), ("light", "xh1l_1_ch01", None),
+        ("binary_sensor", "xh1l_1_in_ch01", "Eingang 1"), ("binary_sensor", "xh1l_1_in_ch02", "Eingang 2"),
+    ])
+    assert _summary(hass) == [
+        ("xh1l_1", "Licht Flur", [(1, "Licht Flur", "ch")]),
+        ("xh1l_1_in", "Licht Flur Eingänge", [(1, "Eingang 1", "ch"), (2, "Eingang 2", "ch")]),
+    ]
+
+
 async def test_plug_with_button_and_bluetooth(hass):
     """iPlug S60: ein Gerät, das sich über die MAC auch die ESPHome-Integration (Bluetooth-Proxy) teilt.
 

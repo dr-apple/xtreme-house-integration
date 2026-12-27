@@ -40,6 +40,7 @@ Die Integration mit beiden Modulen und einem neu gefundenen DC-Dimmer:
 - Firmware Eingangsmodul `xh16io` ab 0.1.13, getestet mit 0.1.27
 - Firmware Relaismodul `relais16` ab 0.1.21, getestet mit 0.1.28
 - Optional: Firmware [DC-Dimmer](https://github.com/dr-apple/xtreme-house-dc-dimmer), getestet mit 0.2.21
+- Optional: Firmware [xtreme house 1L](https://github.com/dr-apple/xtreme-house-1l) für den Shelly 1L, ein Relais mit zwei Eingängen. Nötig ist die Integration ab 0.1.55
 - Optional: Firmware [xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) für den Shelly 2.5, zwei Relais oder ein Rollladen mit zwei Eingängen. Ab Firmware 0.1.4 ist die Integration ab 0.1.46 nötig. Ab 0.1.53 hat er nur noch einen Eintrag, die Taster verknüpfst du über dessen Zahnrad. Ein vorhandener Eintrag *Eingänge* wird samt Verknüpfungen übernommen
 - Optional: Firmware [iPlug S60](https://github.com/dr-apple/xtreme-house-iplug-s60) für den Zwischenstecker Sonoff S60, mit Leistungsmessung und Bluetooth-Proxy. Nötig ist die Integration ab 0.1.47
 - Optional: Firmware [IR Bridge](https://github.com/dr-apple/xtreme-house-ir-bridge) für einen Wemos D1 mini mit IR-Empfänger und Sendediode. Gelernte Tasten der Fernbedienung lassen sich wie Taster verknüpfen (`single`, `long`), ein Taster am Eingangsmodul kann einen IR-Befehl senden. Nötig ist die Integration ab 0.1.48. Kurzer und langer Druck sind mit echter Fernbedienung getestet, das Senden per Taster noch nicht
@@ -161,7 +162,7 @@ data:
 
 ## Zeitplan
 
-Ab 0.1.51, für Module mit Zeitschaltuhr ([xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) ab Firmware 0.1.9, [16-Kanal-Relais](https://github.com/dr-apple/xtreme-house-16-channel-relay) ab 0.1.38, [DC-Dimmer](https://github.com/dr-apple/xtreme-house-dc-dimmer) ab 0.2.26, [IR Bridge](https://github.com/dr-apple/xtreme-house-ir-bridge) ab 0.1.2 und Integration 0.1.54). Öffne das Gerät in Home Assistant und klicke auf *Besuchen* (ab 0.1.53). Auf der Zeitplan-Seite legst du Schaltzeiten mit Wochentagen, Uhrzeit und Aktion an, änderst, pausierst oder löschst sie:
+Ab 0.1.51, für Module mit Zeitschaltuhr ([xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) ab Firmware 0.1.9, [16-Kanal-Relais](https://github.com/dr-apple/xtreme-house-16-channel-relay) ab 0.1.38, [DC-Dimmer](https://github.com/dr-apple/xtreme-house-dc-dimmer) ab 0.2.26, [IR Bridge](https://github.com/dr-apple/xtreme-house-ir-bridge) ab 0.1.2 und Integration 0.1.54, [xtreme house 1L](https://github.com/dr-apple/xtreme-house-1l) mit Integration 0.1.55). Öffne das Gerät in Home Assistant und klicke auf *Besuchen* (ab 0.1.53). Auf der Zeitplan-Seite legst du Schaltzeiten mit Wochentagen, Uhrzeit und Aktion an, änderst, pausierst oder löschst sie:
 
 ![Zeitplan-Seite](docs/images/screenshot-zeitplan.jpg)
 

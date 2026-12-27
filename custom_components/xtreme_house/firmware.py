@@ -17,11 +17,12 @@ _TYPES = {
     "relais16": ("dr-apple/xtreme-house-16-channel-relay", "0.1.36"),
     "xhdc": ("dr-apple/xtreme-house-dc-dimmer", "0.2.23"),
     "xh25": ("dr-apple/xtreme-house-2.5", "0.1.0"),
+    "xh1l": ("dr-apple/xtreme-house-1l", "0.1.0"),
     "xhs60": ("dr-apple/xtreme-house-iplug-s60", "0.1.0"),
     "xhir": ("dr-apple/xtreme-house-ir-bridge", "0.1.0"),
 }
 # Diese Geräte melden sich zweimal: <kennung> sind die Ausgänge, <kennung>_in die Eingänge
-_SPLIT = ("xh25",)
+_SPLIT = ("xh25", "xh1l")
 # Module ohne Eingänge: hier gibt es keine Taster zuzuordnen
 _OUTPUT_ONLY = ("relais16", "xhdc", "xhs60")
 
@@ -47,7 +48,7 @@ def is_input_part(key: str) -> bool:
 
 
 def input_key(key: str) -> str:
-    """Kennung der Eingänge eines Moduls. Der 2.5 hat einen Eintrag, seine Eingänge heißen aber <kennung>_in."""
+    """Kennung der Eingänge eines Moduls. 2.5 und 1L haben einen Eintrag, ihre Eingänge heißen aber <kennung>_in."""
     return f"{key}_in" if _type_of(key) in _SPLIT and not is_input_part(key) else key
 
 
