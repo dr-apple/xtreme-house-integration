@@ -44,3 +44,10 @@ for slot in plan["slots"]:
 assert clean_slot(from_service({"time": "07:00", "action": "close"})) == {"on": True, "d": 127, "t": "07:00", "c": 1, "a": "close"}
 assert from_service({"days": ["mon", "mon"], "time": "07:00", "action": "close"})["d"] == 1
 print("ok")
+
+# IR Bridge: Kanal = Kennung des Befehls, einzige Aktion ist Senden
+ir = parse_info('{"max":16,"ch":[{"c":2,"n":"Bambu Lampe aus","a":["send"]}]}')
+send = {"on": True, "d": 127, "t": "21:00", "c": 2, "a": "send"}
+assert check_slots([send], ir) == [send] and slot_text(send, ir) == "täglich 21:00 · Bambu Lampe aus: Senden"
+assert to_service(send)["action"] == "send" and "position" not in to_service(send)
+assert "77" in fails(check_slots, [{**send, "c": 77}], ir)

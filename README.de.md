@@ -161,7 +161,7 @@ data:
 
 ## Zeitplan
 
-Ab 0.1.51, für Module mit Zeitschaltuhr ([xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) ab Firmware 0.1.9, [16-Kanal-Relais](https://github.com/dr-apple/xtreme-house-16-channel-relay) ab 0.1.38, [DC-Dimmer](https://github.com/dr-apple/xtreme-house-dc-dimmer) ab 0.2.26). Öffne das Gerät in Home Assistant und klicke auf *Besuchen* (ab 0.1.53). Auf der Zeitplan-Seite legst du Schaltzeiten mit Wochentagen, Uhrzeit und Aktion an, änderst, pausierst oder löschst sie:
+Ab 0.1.51, für Module mit Zeitschaltuhr ([xtreme house 2.5](https://github.com/dr-apple/xtreme-house-2.5) ab Firmware 0.1.9, [16-Kanal-Relais](https://github.com/dr-apple/xtreme-house-16-channel-relay) ab 0.1.38, [DC-Dimmer](https://github.com/dr-apple/xtreme-house-dc-dimmer) ab 0.2.26, [IR Bridge](https://github.com/dr-apple/xtreme-house-ir-bridge) ab 0.1.2 und Integration 0.1.54). Öffne das Gerät in Home Assistant und klicke auf *Besuchen* (ab 0.1.53). Auf der Zeitplan-Seite legst du Schaltzeiten mit Wochentagen, Uhrzeit und Aktion an, änderst, pausierst oder löschst sie:
 
 ![Zeitplan-Seite](docs/images/screenshot-zeitplan.jpg)
 
@@ -187,7 +187,7 @@ data:
       action: close
 ```
 
-`action` ist `on`, `off`, `open`, `close`, `pos` oder `dim`, ohne `days` gilt die Zeit täglich, bei mehreren Kanälen kommt `channel` dazu.
+`action` ist `on`, `off`, `open`, `close`, `pos`, `dim` oder `send` (IR Bridge, `channel` ist die Kennung des Befehls), ohne `days` gilt die Zeit täglich, bei mehreren Kanälen kommt `channel` dazu.
 
 ## Firmware-Updates
 

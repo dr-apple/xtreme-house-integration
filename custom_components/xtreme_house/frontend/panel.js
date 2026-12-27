@@ -2,21 +2,21 @@
 const TX = {
   de: {
     plan: "Zeitplan", uhr: "Zeitschaltuhr", hint: "Läuft im Gerät, auch ohne Home Assistant. Änderungen an der Weboberfläche des Geräts erscheinen hier von selbst.",
-    leer: "Noch keine Schaltzeiten.", neu: "Schaltzeit hinzufügen", zeit: "Uhrzeit", aktion: "Aktion", kanal: "Kanal", wert: "Wert (%)", weg: "Löschen",
+    leer: "Noch keine Schaltzeiten.", neu: "Schaltzeit hinzufügen", zeit: "Uhrzeit", aktion: "Aktion", kanal: "Kanal", befehl: "Befehl", wert: "Wert (%)", weg: "Löschen",
     naechste: "Nächste Schaltung", speichern: "Speichern", gespeichert: "Im Gerät gespeichert", verwerfen: "Verwerfen", offline: "Das Gerät ist offline. Änderungen sind erst möglich, wenn es wieder erreichbar ist.",
     passt: "Passt nicht zur jetzigen Betriebsart und wird übersprungen.", tage: "Bitte bei jeder Schaltzeit mindestens einen Wochentag wählen.", uhrzeit: "Bitte bei jeder Schaltzeit eine Uhrzeit eintragen.",
     voll: "Mehr Schaltzeiten passen nicht in das Gerät.", geaendert: "Der Zeitplan wurde inzwischen am Gerät geändert.", neuladen: "Neuen Stand laden", laden: "Warte auf das Gerät …",
     web: "Weboberfläche", geraet: "Gerät", keine: "Kein Modul mit Zeitschaltuhr eingerichtet.", zurueck: "Zurück", an: "aktiv",
-    tag: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"], a: { off: "Aus", on: "An", open: "Auf", close: "Zu", pos: "Position", dim: "Helligkeit" },
+    tag: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"], a: { off: "Aus", on: "An", open: "Auf", close: "Zu", pos: "Position", dim: "Helligkeit", send: "Senden" },
   },
   en: {
     plan: "Schedule", uhr: "Timer", hint: "Runs in the device, even without Home Assistant. Changes made in the web interface of the device show up here by themselves.",
-    leer: "No switching times yet.", neu: "Add switching time", zeit: "Time", aktion: "Action", kanal: "Channel", wert: "Value (%)", weg: "Delete",
+    leer: "No switching times yet.", neu: "Add switching time", zeit: "Time", aktion: "Action", kanal: "Channel", befehl: "Command", wert: "Value (%)", weg: "Delete",
     naechste: "Next switching", speichern: "Save", gespeichert: "Saved in the device", verwerfen: "Discard", offline: "The device is offline. You can make changes once it is available again.",
     passt: "Does not fit the current mode and is skipped.", tage: "Please choose at least one weekday for every switching time.", uhrzeit: "Please enter a time for every switching time.",
     voll: "The device cannot store more switching times.", geaendert: "The schedule was changed on the device in the meantime.", neuladen: "Load new version", laden: "Waiting for the device …",
     web: "Web interface", geraet: "Device", keine: "No module with a timer set up.", zurueck: "Back", an: "active",
-    tag: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], a: { off: "Off", on: "On", open: "Open", close: "Close", pos: "Position", dim: "Brightness" },
+    tag: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], a: { off: "Off", on: "On", open: "Open", close: "Close", pos: "Position", dim: "Brightness", send: "Send" },
   },
 };
 const DARK = "--bg:#0d0f12;--card:#171a1f;--text:#f1f3f5;--muted:#9aa1ab;--line:#262a31;--accent:#2dd4bf;--accent-ink:#04211d;--accent-soft:#16332f;--shadow:none";
@@ -223,8 +223,8 @@ class XtremeHousePanel extends HTMLElement {
         const at = `data-i="${i}"${dis}`;
         return `<div class="card${s.on ? "" : " off"}"><div class="row"><div class="grow body"><label for="t${i}">${esc(t.zeit)}</label><input id="t${i}" type="time" required value="${esc(s.t)}" data-k="t" ${at}></div><button class="switch" role="switch" type="button" aria-checked="${s.on}" aria-label="${esc(`${s.t} ${t.an}`)}" data-do="on" ${at}></button></div><div class="body">`
           + `<div class="days">${t.tag.map((d, n) => `<button type="button" class="${s.d >> n & 1 ? "on" : ""}" aria-pressed="${!!(s.d >> n & 1)}" data-do="day" data-n="${n}" ${at}>${esc(d)}</button>`).join("")}</div>`
-          + `<div class="fields">${ch.length > 1 || !c ? `<div><label for="c${i}">${esc(t.kanal)}</label><select id="c${i}" data-k="c" ${at}>${ch.map((x) => opt(x.c, x.n, x.c === s.c)).join("")}${c ? "" : opt(s.c, s.c, true)}</select></div>` : ""}`
-          + `<div><label for="a${i}">${esc(t.aktion)}</label><select id="a${i}" data-k="a" ${at}>${acts.map((a) => opt(a, t.a[a] || a, a === s.a)).join("")}</select></div>`
+          + `<div class="fields">${ch.length > 1 || !c ? `<div><label for="c${i}">${esc(s.a === "send" ? t.befehl : t.kanal)}</label><select id="c${i}" data-k="c" ${at}>${ch.map((x) => opt(x.c, x.n, x.c === s.c)).join("")}${c ? "" : opt(s.c, s.c, true)}</select></div>` : ""}`
+          + (fit && s.a === "send" ? "" : `<div><label for="a${i}">${esc(t.aktion)}</label><select id="a${i}" data-k="a" ${at}>${acts.map((a) => opt(a, t.a[a] || a, a === s.a)).join("")}</select></div>`)
           + `${withValue(s.a) ? `<div><label for="v${i}">${esc(t.wert)}</label><input id="v${i}" type="number" inputmode="numeric" min="0" max="100" value="${esc(s.v)}" data-k="v" ${at}></div>` : ""}</div>`
           + `${fit ? "" : `<div class="hint">${esc(t.passt)}</div>`}</div><button class="btn sec wide" type="button" data-do="del" ${at}>${esc(t.weg)}</button></div>`;
       }).join("") || `<div class="empty">${esc(t.leer)}</div>`)

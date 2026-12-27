@@ -55,7 +55,7 @@ set_schedule:
       name: Schaltzeiten
       description: >-
         Alle Schaltzeiten, die vorhandenen werden ersetzt. days (mon bis sun, ohne Angabe täglich), time, channel (ohne
-        Angabe 1), action (on, off, open, close, pos, dim), position in Prozent bei pos und dim, enabled.
+        Angabe 1), action (on, off, open, close, pos, dim, send), position in Prozent bei pos und dim, enabled.
       example: '[{"days": ["mon", "tue"], "time": "06:45", "action": "open"}]'
       selector:
         object:

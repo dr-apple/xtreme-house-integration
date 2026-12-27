@@ -11,7 +11,7 @@ import re
 
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 DAY_NAMES = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
-ACTION_NAMES = {"off": "Aus", "on": "An", "open": "Auf", "close": "Zu", "pos": "Position", "dim": "Helligkeit"}
+ACTION_NAMES = {"off": "Aus", "on": "An", "open": "Auf", "close": "Zu", "pos": "Position", "dim": "Helligkeit", "send": "Senden"}
 WITH_VALUE = ("pos", "dim")
 
 _TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)(?::\d\d)?$")
