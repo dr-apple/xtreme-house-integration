@@ -2,7 +2,7 @@
 
 100 Testfälle für das Zusammenspiel von Eingang, Relais, Dimmer und der Home-Assistant-Integration. Getestet wurde in einem Laboraufbau ohne angeschlossene Verbraucher.
 
-**Stand 23.12.2026:** 99 von 100 Fällen mit simulierten Tastendrücken bestanden, 74 von 100 zusätzlich mit echten Tastern. Alle gefundenen Fehler der Module und der Integration sind behoben. Offen sind einzelne Aussetzer von Home Assistant in der Testumgebung (letzte Zeile unter „Gefundene Fehler“).
+**Stand 28.12.2026:** 99 von 100 Fällen mit simulierten Tastendrücken bestanden, 96 von 100 zusätzlich mit echten Tastern. Alle gefundenen Fehler der Module und der Integration sind behoben. Offen sind einzelne Aussetzer von Home Assistant in der Testumgebung (letzte Zeile unter „Gefundene Fehler“).
 
 | Modul | Stand am Ende der Tests |
 |---|---|
@@ -103,22 +103,22 @@ K1 bis K16 sind die Kanäle des Eingangsmoduls.
 | 35 | K9 | dreifach | Testlampe 1 unter 50 % | 10 % heller | OK | OK |  |
 | 36 | K9 | dreifach | Testlampe 1 ab 50 % | 10 % dunkler | OK | OK |  |
 | 37 | K9 | lang | Testlampe 1 unter 50 % | Wird heller, Loslassen stoppt | OK | OK |  |
-| 38 | K9 | sehr lang (14 s) | Testlampe 1 bei 10 % | Wird heller und bleibt bei etwa 50 % stehen | OK |  | So programmiert: unter 50 % hoch, darüber runter |
+| 38 | K9 | sehr lang (14 s) | Testlampe 1 bei 10 % | Wird heller, auch über 50 % hinaus. Loslassen stoppt | OK | OK | Erwartung angepasst: Seit Integration 0.1.40 bleibt die Richtung bis zum Loslassen, vorher blieb die Lampe bei 50 % stehen. Am 28.12.2026 von 10 auf 86 % gedimmt |
 | 39 | K10 | einzel, 2 Mal nacheinander | Testlampe 2 aus | An, bleibt beim zweiten Mal an | OK | OK |  |
-| 40 | K10 | doppel, 2 Mal nacheinander | Testlampe 2 an | Aus, bleibt beim zweiten Mal aus | OK |  |  |
+| 40 | K10 | doppel, 2 Mal nacheinander | Testlampe 2 an | Aus, bleibt beim zweiten Mal aus | OK | OK |  |
 | 41 | K10 | dreifach | Testlampe 2 unter 50 % | 10 % heller | OK | OK |  |
 | 42 | K10 | lang | Testlampe 2 an | Wird nur heller, höchstens 100 % | OK | OK |  |
 | 43 | K11 | einzel | Testlampe 3 an | Aus | OK | OK |  |
 | 44 | K11 | doppel | Testlampe 3 aus | An | OK | OK |  |
-| 45 | K11 | dreifach | beliebig | Nichts passiert (nicht belegt) | OK |  |  |
+| 45 | K11 | dreifach | beliebig | Nichts passiert (nicht belegt) | OK | OK |  |
 | 46 | K11 | lang | Testlampe 3 an | Wird nur dunkler | OK | OK |  |
-| 47 | K11 | lang bis zum Ende | Testlampe 3 an | Dimmt bis aus | OK |  |  |
-| 48 | K11 | lang | Testlampe 3 aus | Bleibt aus | OK |  |  |
+| 47 | K11 | lang bis zum Ende | Testlampe 3 an | Dimmt bis aus | OK | OK |  |
+| 48 | K11 | lang | Testlampe 3 aus | Bleibt aus | OK | OK |  |
 | 49 | K12 | einzel | Testlampe 4 aus | An mit 100 % | OK | OK |  |
 | 50 | K12 | einzel | Testlampe 4 an | Aus | OK | OK |  |
 | 51 | K12 | doppel | Testlampe 4 bei 100 % | 90 % | OK | OK |  |
 | 52 | K12 | dreifach | Testlampe 4 an | Aus | OK | OK |  |
-| 53 | K12 | lang | Testlampe 4 über 50 % | Wird dunkler, bleibt bei etwa 50 % stehen | OK |  |  |
+| 53 | K12 | lang | Testlampe 4 über 50 % | Wird dunkler, auch unter 50 %. Loslassen stoppt | OK | OK | Erwartung angepasst: Seit Integration 0.1.40 bleibt die Richtung bis zum Loslassen, vorher blieb die Lampe bei 50 % stehen |
 | 54 | K13 | einzel | Testlampe 5 und 6 an | Beide aus | OK | OK |  |
 | 55 | K13 | doppel | Testlampe 5 und 6 aus | Beide 100 % | OK | OK |  |
 | 56 | K13 | dreifach | Testlampe 5 und 6 bei 100 % | Beide 90 % | OK | OK |  |
@@ -127,12 +127,12 @@ K1 bis K16 sind die Kanäle des Eingangsmoduls.
 | 59 | K14 | drücken und halten | Testlampe 7 aus | Schaltet sofort beim Drücken, nicht erst beim Loslassen | OK | OK |  |
 | 60 | K14 | doppel | Testlampe 7 aus | An und gleich wieder aus (nur einzel belegt) | OK | OK |  |
 | 61 | K15 | einzel, 2 Mal nacheinander | Testlampe 8 und Lautsprecher aus | Beide an, dann beide aus | OK | OK | Dimmer und Relais mit einem Taster |
-| 62 | K15 | einzel | Nur Testlampe 8 an | Lampe geht aus, Lautsprecher geht an (jeder schaltet für sich um) | OK |  |  |
+| 62 | K15 | einzel | Nur Testlampe 8 an | Lampe geht aus, Lautsprecher geht an (jeder schaltet für sich um) | OK | OK |  |
 | 63 | K15 | doppel | Beide aus | Beide an | OK | OK |  |
 | 64 | K15 | dreifach | Beide an | Beide aus | OK | OK |  |
 | 65 | K15 | lang | Summer aus | Summer 3 s an, fällt von selbst ab | OK | OK |  |
-| 66 | K16 | einzel, 2 Mal nacheinander | Testlampe 1 bis 8 aus | Alle 8 auf 100 %, dann alle aus | OK |  |  |
-| 67 | K16 | einzel | Nur ein Teil der Lampen an | Jede schaltet für sich um: an wird aus, aus wird 100 % | OK |  |  |
+| 66 | K16 | einzel, 2 Mal nacheinander | Testlampe 1 bis 8 aus | Alle 8 auf 100 %, dann alle aus | OK | OK |  |
+| 67 | K16 | einzel | Nur ein Teil der Lampen an | Jede schaltet für sich um: an wird aus, aus wird 100 % | OK | OK |  |
 | 68 | K16 | doppel | Alles aus | Alle 8 Lampen und 6 Relais an (E-Heizung, Ventilator, Steckdose, Pumpe, Lautsprecher, Subwoofer) | OK | OK |  |
 | 69 | K16 | dreifach | Alles an | Alle 8 Lampen und 6 Relais aus | OK | OK |  |
 | 70 | K16 | lang | Tür verriegelt | Tür entriegelt und bleibt entriegelt | OK | OK |  |
@@ -146,25 +146,25 @@ K1 bis K16 sind die Kanäle des Eingangsmoduls.
 | 78 | K9 + K10 | kombi, kurz | Lampen aus | Nichts passiert (nicht belegt) | OK | OK |  |
 | 79 | K5 + K6 | kombi, über 1 s gehalten | Leinwand offen | Nur das Ventil schaltet, Leinwand bleibt stehen | OK | OK | Behoben mit Integration 0.1.38, nachgetestet am 23.12.2026 |
 | 80 | K9 + K10 | über 1 s zusammen gehalten | Lampen aus | Lampen bleiben aus | OK | OK | Behoben mit Integration 0.1.38, nachgetestet am 23.12.2026 |
-| 81 | K8, dann K9 | mit 1 s Abstand | Beide aus | Zählt als zwei einzelne Drücke: Ventilator und Testlampe 1 an | OK |  |  |
+| 81 | K8, dann K9 | mit 1 s Abstand | Beide aus | Zählt als zwei einzelne Drücke: Ventilator und Testlampe 1 an | OK | OK |  |
 | 82 | K9 | 2 Klicks mit 1 s Pause | Testlampe 1 aus | Zählt als 2 Mal einzel: an, dann aus | OK | OK |  |
-| 83 | K9 | 4 schnelle Klicks | Testlampe 1 aus | Zählt wie dreifach | OK |  |  |
+| 83 | K9 | 4 schnelle Klicks | Testlampe 1 aus | Zählt wie dreifach | OK | OK |  |
 | 84 | K9 | ca. 0,7 s halten | Testlampe 1 aus | Dimmt kurz an und schaltet beim Loslassen zusätzlich um (Grenze zu lang: 0,8 s) | OK |  | Grenzfall: im Vortest war die Lampe danach aus |
 | 85 | K3 und K5 | nacheinander, beide fahren | Garagentor und Leinwand zu | Beide fahren unabhängig | OK | OK |  |
-| 86 | K9 und K10 | nacheinander lang halten | Beide Lampen an | Beide dimmen gleichzeitig und unabhängig | OK |  |  |
-| 87 | Home Assistant | Rollladen 1 in der App auf, dann K2 | Rollladen 1 zu | K2 übernimmt, Rollladen 1 fährt zu | OK |  |  |
-| 88 | Home Assistant | Testlampe 1 in der App auf 30 %, dann K9 dreifach | beliebig | 40 % | OK |  |  |
-| 89 | Web-Oberfläche Relais | E-Heizung dort an, dann K7 einzel | E-Heizung aus | E-Heizung geht aus, Home Assistant zeigt beide Wechsel | OK |  |  |
-| 90 | Web-Oberfläche Dimmer | Testlampe 1 dort an, dann K9 einzel | Testlampe 1 aus | Lampe geht aus, Home Assistant zeigt beide Wechsel | OK |  |  |
+| 86 | K9 und K10 | nacheinander lang halten | Beide Lampen an | Beide dimmen gleichzeitig und unabhängig | OK | OK |  |
+| 87 | Home Assistant | Rollladen 1 in der App auf, dann K2 | Rollladen 1 zu | K2 übernimmt, Rollladen 1 fährt zu | OK | OK |  |
+| 88 | Home Assistant | Testlampe 1 in der App auf 30 %, dann K9 dreifach | beliebig | 40 % | OK | OK |  |
+| 89 | Web-Oberfläche Relais | E-Heizung dort an, dann K7 einzel | E-Heizung aus | E-Heizung geht aus, Home Assistant zeigt beide Wechsel | OK | OK |  |
+| 90 | Web-Oberfläche Dimmer | Testlampe 1 dort an, dann K9 einzel | Testlampe 1 aus | Lampe geht aus, Home Assistant zeigt beide Wechsel | OK | OK |  |
 | 91 | Echter Taster | jede Geste an einem verdrahteten Eingang | beliebig | Wie im Test über die Weboberfläche | nicht getestet | OK | Am 23.12.2026 mit echten Tastern geprüft: alle 16 Taster mit jeder belegten Geste und alle 7 Kombis |
-| 92 | Eingang neu starten | danach K9 einzel, doppel, dreifach, lang | beliebig | Alles geht wieder, beim Start schaltet nichts von selbst | OK |  | Wieder verbunden nach 18 s. Dreifach einmal nicht erkannt, 4 Wiederholungen OK |
-| 93 | Relais neu starten | während Rollladen 1 fährt | Rollladen 1 fährt | Fahrt endet, Position bleibt nach dem Start erhalten | OK |  | Position nach dem Start 37 %, Relais aus |
-| 94 | Dimmer neu starten | danach K9 einzel | Testlampe 1 an | Lampe lässt sich wieder schalten | OK |  | Wieder verbunden nach 7 s |
+| 92 | Eingang neu starten | danach K9 einzel, doppel, dreifach, lang | beliebig | Alles geht wieder, beim Start schaltet nichts von selbst | OK | OK | Wieder verbunden nach 18 s. Dreifach einmal nicht erkannt, 4 Wiederholungen OK |
+| 93 | Relais neu starten | während Rollladen 1 fährt | Rollladen 1 fährt | Fahrt endet, Position bleibt nach dem Start erhalten | OK | OK | Position nach dem Start 37 %, Relais aus. Mit Firmware 0.1.42 erneut geprüft: Position 33 % bleibt, in Home Assistant nach rund 15 s wieder da |
+| 94 | Dimmer neu starten | danach K9 einzel | Testlampe 1 an | Lampe lässt sich wieder schalten | OK | OK | Wieder verbunden nach 7 s |
 | 95 | Home Assistant neu starten | danach K1, K7, K9, Kombi 3+4 | beliebig | Alles geht wieder, beim Start schaltet nichts von selbst | OK |  | Beim Neustart um 12:40 Uhr geprüft: nichts schaltete von selbst |
 | 96 | MQTT-Broker neu starten | danach K1, K7, K9, Kombi 3+4 | beliebig | Alle Module verbinden sich neu, alles geht wieder | OK |  | Behoben mit Integration 0.1.39, nachgetestet: nichts löste aus, alle Module nach 8 s verbunden |
-| 97 | Relais stromlos | K7 einzel drücken | beliebig | Home Assistant zeigt die Relais als nicht verfügbar, Dimmer gehen weiter | OK |  | Behoben mit Relais 0.1.34 und Eingang 0.1.31. Ausfall über falschen MQTT-Port nachgestellt, Anzeige nach rund 22 s |
-| 98 | Taster beim Loslassen stromlos | K1 lang halten, dabei Eingang ausschalten | Rollladen 1 zu | Rollladen stoppt spätestens nach 60 s oder am Ende der Laufzeit | OK |  | Nachgestellt mit 63 s Halten. Ein Dimmvorgang endet auch, wenn der Eingang ausfällt |
-| 99 | Update-Prüfung | während der Prüfung am Eingang K9 drücken | beliebig | Der Druck geht verloren (Prüfung dauert ca. 6 s), danach geht alles | OK |  | Mit früherer Firmware und Belegung getestet. Seit Eingang 0.1.32 gehen dabei keine Klicks mehr verloren |
+| 97 | Relais stromlos | K7 einzel drücken | beliebig | Home Assistant zeigt die Relais als nicht verfügbar, Dimmer gehen weiter | OK | OK | Behoben mit Relais 0.1.34 und Eingang 0.1.31. Ausfall über falschen MQTT-Port nachgestellt, Anzeige nach rund 22 s. Am 28.12.2026 mit echtem Stromausfall geprüft, K7 wird später nicht nachgeholt |
+| 98 | Taster beim Loslassen stromlos | K1 lang halten, dabei Eingang ausschalten | Rollladen 1 zu | Rollladen stoppt spätestens nach 60 s oder am Ende der Laufzeit | OK | OK | Nachgestellt mit 63 s Halten. Ein Dimmvorgang endet auch, wenn der Eingang ausfällt. Am 28.12.2026 mit echtem Stromausfall geprüft: Fahrt endete nach 19 s |
+| 99 | Update-Prüfung | während der Prüfung am Eingang K9 drücken | beliebig | Der Druck geht verloren (Prüfung dauert ca. 6 s), danach geht alles | OK | OK | Mit früherer Firmware und Belegung getestet. Seit Eingang 0.1.32 gehen dabei keine Klicks mehr verloren. Am 28.12.2026 mit Eingang 0.1.37: Druck 5 s nach Beginn der Prüfung kam an |
 | 100 | Zum Schluss | K16 dreifach, dann K1 dreifach, dann Kombi 11 + 12 | beliebig | Alles aus, alle Rollläden zu, Tür verriegelt | OK |  |  |
 
 ## Gefundene Fehler
