@@ -1,6 +1,8 @@
 """Tests ohne Home Assistant: python3 -m unittest discover -s tests"""
 
+import gzip
 import hashlib
+import random
 import sys
 import unittest
 from pathlib import Path
@@ -20,7 +22,7 @@ class FirmwareTest(unittest.TestCase):
         for key, name, inputs in (
             ("xh16io", "16-channel-io", True), ("xh16io-flur", "16-channel-io", True),
             ("relais16-16-channel-relai", "16-channel-relay", False), ("xhdc_60019466e2bf", "dc-dimmer", False),
-            ("xh25_788139", "2.5", True), ("xh1l_788139", "1l", True), ("xhs60_a1b2c3", "iplug-s60", False), ("xhir_a1b2c3", "ir-bridge", True),
+            ("xh25_788139", "2.5", True), ("xh1l_788139", "1l", True), ("xhsm_a81b8a", "s-mini", True), ("xhs60_a1b2c3", "iplug-s60", False), ("xhir_a1b2c3", "ir-bridge", True),
         ):
             self.assertEqual(repo_for(key), f"dr-apple/xtreme-house-{name}")
             self.assertEqual(has_inputs(key), inputs)
@@ -28,6 +30,8 @@ class FirmwareTest(unittest.TestCase):
         self.assertIsNone(repo_for("xh25_788139_in"))
         self.assertIsNone(repo_for("xh1l_788139_in"))
         self.assertEqual(input_key("xh1l_1"), "xh1l_1_in")
+        self.assertIsNone(repo_for("xhsm_1_in"))
+        self.assertEqual(input_key("xhsm_1"), "xhsm_1_in")
         self.assertTrue(has_inputs("xh25_788139_in"))
         self.assertEqual([input_key(k) for k in ("xh25_1", "xh25_1_in", "xh16io", "xhir_1")], ["xh25_1_in", "xh25_1_in", "xh16io", "xhir_1"])
         self.assertTrue(is_own_button("xhs60_a1b2c3_in_ch01"))
@@ -68,6 +72,17 @@ class FirmwareTest(unittest.TestCase):
         self.assertIsNone(parse_release(REPO, {**data, "assets": []}))
         self.assertIsNone(parse_release("dr-apple/anderes", data))
         self.assertIsNone(parse_release(REPO, {**data, "tag_name": "test"}))
+
+    def test_packed_image(self):
+        url = "https://github.com/dr-apple/xtreme-house-s-mini/releases/download/v0.1.0/xhsm-0.1.0.bin"
+        raw = b"\xe9" + random.Random(1).randbytes(300_000)
+        packed = gzip.compress(raw)
+        self.assertIsNone(image_error(packed, Release("0.1.0", url, "", "", hashlib.sha256(packed).hexdigest())))
+        self.assertIsNotNone(image_error(packed, Release("0.1.0", url, "", "", "00")))
+        release = Release("0.1.0", url, "", "", None)
+        for bad in (raw, packed[:-9], packed + b"x", gzip.compress(b"\x00" + raw), gzip.compress(raw * 4)):
+            self.assertIsNotNone(image_error(bad, release))
+        self.assertIsNotNone(image_error(packed, Release("0.1.0", URL, "", "", None)))  # andere Module nehmen nur ungepackte
 
     def test_image(self):
         image = b"\xe9" + bytes(200_000)

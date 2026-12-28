@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import json
+import zlib
 from dataclasses import dataclass
 
 # Anfang der Modul-Kennung -> (GitHub-Repo mit den Releases, erste Version mit sicherem Upload).
@@ -18,13 +19,18 @@ _TYPES = {
     "xhdc": ("dr-apple/xtreme-house-dc-dimmer", "0.2.23"),
     "xh25": ("dr-apple/xtreme-house-2.5", "0.1.0"),
     "xh1l": ("dr-apple/xtreme-house-1l", "0.1.0"),
+    "xhsm": ("dr-apple/xtreme-house-s-mini", "0.1.0"),
     "xhs60": ("dr-apple/xtreme-house-iplug-s60", "0.1.0"),
     "xhir": ("dr-apple/xtreme-house-ir-bridge", "0.1.0"),
 }
 # Diese Geräte melden sich zweimal: <kennung> sind die Ausgänge, <kennung>_in die Eingänge
-_SPLIT = ("xh25", "xh1l")
+_SPLIT = ("xh25", "xh1l", "xhsm")
 # Module ohne Eingänge: hier gibt es keine Taster zuzuordnen
 _OUTPUT_ONLY = ("relais16", "xhdc", "xhs60")
+
+# Der Sonoff Mini hat nur 1 MB Speicher, seine Firmware wird deshalb gepackt übertragen. Das Gerät entpackt sie selbst
+_PACKED_URL = f"https://github.com/{_TYPES['xhsm'][0]}/releases/"
+_PACKED_MAX = 0xF6000  # entpackt höchstens so groß
 
 MAX_SIZE = 0x1C0000  # so viel passt beim größten Gerät (iPlug S60, ESP32) in den Speicher
 BOUNDARY = "xtremehousefirmware"
@@ -48,7 +54,7 @@ def is_input_part(key: str) -> bool:
 
 
 def input_key(key: str) -> str:
-    """Kennung der Eingänge eines Moduls. 2.5 und 1L haben einen Eintrag, ihre Eingänge heißen aber <kennung>_in."""
+    """Kennung der Eingänge eines Moduls. 2.5, 1L und S-Mini haben einen Eintrag, ihre Eingänge heißen aber <kennung>_in."""
     return f"{key}_in" if _type_of(key) in _SPLIT and not is_input_part(key) else key
 
 
@@ -134,7 +140,15 @@ def image_error(image: bytes, release: Release) -> str | None:
     """Heruntergeladene Datei prüfen, bevor sie an ein Gerät geht."""
     if not 100_000 < len(image) <= MAX_SIZE:
         return "unerwartete Größe"
-    if image[0] != 0xE9:
+    if release.url.startswith(_PACKED_URL):
+        try:
+            unpacker = zlib.decompressobj(31)
+            raw = unpacker.decompress(image, _PACKED_MAX + 1)
+        except zlib.error:
+            return "keine Firmware-Datei"
+        if not unpacker.eof or unpacker.unused_data or not raw or raw[0] != 0xE9:
+            return "keine Firmware-Datei"
+    elif image[0] != 0xE9:
         return "keine Firmware-Datei"
     if release.sha256 and hashlib.sha256(image).hexdigest() != release.sha256:
         return "Prüfsumme stimmt nicht"
