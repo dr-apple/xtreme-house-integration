@@ -2,7 +2,7 @@
 
 100 Testfälle für das Zusammenspiel von Eingang, Relais, Dimmer und der Home-Assistant-Integration. Getestet wurde in einem Laboraufbau ohne angeschlossene Verbraucher.
 
-**Stand 28.12.2026:** 99 von 100 Fällen mit simulierten Tastendrücken bestanden, 96 von 100 zusätzlich mit echten Tastern. Alle gefundenen Fehler der Module und der Integration sind behoben. Offen sind einzelne Aussetzer von Home Assistant in der Testumgebung (letzte Zeile unter „Gefundene Fehler“).
+**Stand 28.12.2026:** 99 von 100 Fällen mit simulierten Tastendrücken bestanden, 99 von 100 zusätzlich mit echten Tastern. Alle gefundenen Fehler der Module und der Integration sind behoben. Offen sind einzelne Aussetzer von Home Assistant in der Testumgebung (letzte Zeile unter „Gefundene Fehler“).
 
 | Modul | Stand am Ende der Tests |
 |---|---|
@@ -11,7 +11,7 @@
 | 16-Kanal Relais | 0.1.35 |
 | DC-Dimmer | 0.2.22 |
 
-Die Tests liefen während der Entwicklung, einzelne Fälle deshalb mit früheren Versionen.
+Die Tests liefen während der Entwicklung, einzelne Fälle deshalb mit früheren Versionen. Die 25 Fälle vom 28.12.2026 liefen mit Integration 0.1.56, Eingang 0.1.37, Relais 0.1.42 und DC-Dimmer 0.2.29.
 
 - [Gesten](#gesten)
 - [Belegung](#belegung)
@@ -149,7 +149,7 @@ K1 bis K16 sind die Kanäle des Eingangsmoduls.
 | 81 | K8, dann K9 | mit 1 s Abstand | Beide aus | Zählt als zwei einzelne Drücke: Ventilator und Testlampe 1 an | OK | OK |  |
 | 82 | K9 | 2 Klicks mit 1 s Pause | Testlampe 1 aus | Zählt als 2 Mal einzel: an, dann aus | OK | OK |  |
 | 83 | K9 | 4 schnelle Klicks | Testlampe 1 aus | Zählt wie dreifach | OK | OK |  |
-| 84 | K9 | ca. 0,7 s halten | Testlampe 1 aus | Dimmt kurz an und schaltet beim Loslassen zusätzlich um (Grenze zu lang: 0,8 s) | OK |  | Grenzfall: im Vortest war die Lampe danach aus |
+| 84 | K9 | ca. 0,7 s halten | Testlampe 1 aus | Dimmt kurz an und schaltet beim Loslassen zusätzlich um (Grenze zu lang: 0,8 s) | OK |  | Grenzfall: im Vortest war die Lampe danach aus. Mit echtem Taster nicht geprüft, 0,7 s lassen sich von Hand nicht zuverlässig treffen |
 | 85 | K3 und K5 | nacheinander, beide fahren | Garagentor und Leinwand zu | Beide fahren unabhängig | OK | OK |  |
 | 86 | K9 und K10 | nacheinander lang halten | Beide Lampen an | Beide dimmen gleichzeitig und unabhängig | OK | OK |  |
 | 87 | Home Assistant | Rollladen 1 in der App auf, dann K2 | Rollladen 1 zu | K2 übernimmt, Rollladen 1 fährt zu | OK | OK |  |
@@ -160,12 +160,12 @@ K1 bis K16 sind die Kanäle des Eingangsmoduls.
 | 92 | Eingang neu starten | danach K9 einzel, doppel, dreifach, lang | beliebig | Alles geht wieder, beim Start schaltet nichts von selbst | OK | OK | Wieder verbunden nach 18 s. Dreifach einmal nicht erkannt, 4 Wiederholungen OK |
 | 93 | Relais neu starten | während Rollladen 1 fährt | Rollladen 1 fährt | Fahrt endet, Position bleibt nach dem Start erhalten | OK | OK | Position nach dem Start 37 %, Relais aus. Mit Firmware 0.1.42 erneut geprüft: Position 33 % bleibt, in Home Assistant nach rund 15 s wieder da |
 | 94 | Dimmer neu starten | danach K9 einzel | Testlampe 1 an | Lampe lässt sich wieder schalten | OK | OK | Wieder verbunden nach 7 s |
-| 95 | Home Assistant neu starten | danach K1, K7, K9, Kombi 3+4 | beliebig | Alles geht wieder, beim Start schaltet nichts von selbst | OK |  | Beim Neustart um 12:40 Uhr geprüft: nichts schaltete von selbst |
-| 96 | MQTT-Broker neu starten | danach K1, K7, K9, Kombi 3+4 | beliebig | Alle Module verbinden sich neu, alles geht wieder | OK |  | Behoben mit Integration 0.1.39, nachgetestet: nichts löste aus, alle Module nach 8 s verbunden |
+| 95 | Home Assistant neu starten | danach K1, K7, K9, Kombi 3+4 | beliebig | Alles geht wieder, beim Start schaltet nichts von selbst | OK | OK | Beim Neustart um 12:40 Uhr geprüft: nichts schaltete von selbst. Am 28.12.2026 mit HA 2026.12.3 erneut geprüft, alle vier Eingaben gingen |
+| 96 | MQTT-Broker neu starten | danach K1, K7, K9, Kombi 3+4 | beliebig | Alle Module verbinden sich neu, alles geht wieder | OK | OK | Behoben mit Integration 0.1.39, nachgetestet: nichts löste aus, alle Module nach 8 s verbunden. Am 28.12.2026 erneut geprüft: alle Module nach rund 10 s verbunden, alle vier Eingaben gingen |
 | 97 | Relais stromlos | K7 einzel drücken | beliebig | Home Assistant zeigt die Relais als nicht verfügbar, Dimmer gehen weiter | OK | OK | Behoben mit Relais 0.1.34 und Eingang 0.1.31. Ausfall über falschen MQTT-Port nachgestellt, Anzeige nach rund 22 s. Am 28.12.2026 mit echtem Stromausfall geprüft, K7 wird später nicht nachgeholt |
 | 98 | Taster beim Loslassen stromlos | K1 lang halten, dabei Eingang ausschalten | Rollladen 1 zu | Rollladen stoppt spätestens nach 60 s oder am Ende der Laufzeit | OK | OK | Nachgestellt mit 63 s Halten. Ein Dimmvorgang endet auch, wenn der Eingang ausfällt. Am 28.12.2026 mit echtem Stromausfall geprüft: Fahrt endete nach 19 s |
 | 99 | Update-Prüfung | während der Prüfung am Eingang K9 drücken | beliebig | Der Druck geht verloren (Prüfung dauert ca. 6 s), danach geht alles | OK | OK | Mit früherer Firmware und Belegung getestet. Seit Eingang 0.1.32 gehen dabei keine Klicks mehr verloren. Am 28.12.2026 mit Eingang 0.1.37: Druck 5 s nach Beginn der Prüfung kam an |
-| 100 | Zum Schluss | K16 dreifach, dann K1 dreifach, dann Kombi 11 + 12 | beliebig | Alles aus, alle Rollläden zu, Tür verriegelt | OK |  |  |
+| 100 | Zum Schluss | K16 dreifach, dann K1 dreifach, dann Kombi 11 + 12 | beliebig | Alles aus, alle Rollläden zu, Tür verriegelt | OK | OK | Am 28.12.2026 geprüft |
 
 ## Gefundene Fehler
 
