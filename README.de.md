@@ -50,7 +50,7 @@ Die Integration mit beiden Modulen und einem neu gefundenen DC-Dimmer:
 
 1. HACS → Benutzerdefinierte Repositories → `https://github.com/dr-apple/xtreme-house-integration` als Typ *Integration* hinzufügen und installieren.
 2. Home Assistant neu starten.
-3. Einstellungen → Geräte & Dienste. Beide Module werden als gefundene Geräte angezeigt: hinzufügen.
+3. Einstellungen → Geräte & Dienste. Beide Module werden als gefundene Geräte angezeigt: hinzufügen. Ab 0.1.58 geht das auch, bevor am Modul Kanäle eingerichtet sind; verknüpft wird dann später über das Zahnrad.
 
 ## Taster verknüpfen
 

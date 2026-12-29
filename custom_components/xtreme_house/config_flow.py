@@ -116,6 +116,10 @@ class XtremeHouseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 # Relais und Dimmer haben keine Taster zum Zuordnen. Beim 2.5 schalten sie im Gerät,
                 # weitere Verknüpfungen gibt es bei Bedarf über das Zahnrad
                 return self.async_create_entry(title=self._name, data={"key": self._key}, options={"bindings": []})
+            own = next((m for m in async_find_modules(self.hass) if m.key == self._key), None)
+            if own is not None and not own.channels:
+                # Neues Modul, noch kein Kanal eingerichtet: es gibt nichts zuzuordnen, das geht später über das Zahnrad
+                return self.async_create_entry(title=self._name, data={"key": self._key}, options={"bindings": []})
             return await self.async_step_setup_mode()
         return self.async_show_form(
             step_id="confirm",
