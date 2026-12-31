@@ -152,6 +152,88 @@ async def test_own_automation_moves_along(rig):
     assert rig.path.read_text() == text and not notes
 
 
+async def _listening(rig):
+    """Eigene Automation mit Zusatz von Hand, daneben eine fremde mit derselben Lampe."""
+    _, _, entry = await _linked(rig)
+    autos = load_yaml(str(rig.path))
+    own = next(a for a in autos if a["id"] != "eigene")
+    next(a["choose"] for a in own["actions"] if "choose" in a).append(
+        {"conditions": [{"condition": "trigger", "id": "meiner"}],
+         "sequence": [{"action": "light.turn_on", "target": {"entity_id": "light.fremde"}}]})
+    next(a for a in autos if a["id"] == "eigene")["actions"] = [{"action": "light.turn_off", "target": {"entity_id": "light.lampe"}}]
+    rig.path.write_text(dump(autos))
+    await _load_automations(rig)
+    rig.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, rig.ids._id_changed)
+    return entry
+
+
+async def _settle(rig):
+    await rig.hass.async_block_till_done()
+    async_fire_time_changed(rig.hass, dt_util.utcnow() + timedelta(seconds=11))
+    await rig.hass.async_block_till_done()
+
+
+def _split(rig):
+    autos = load_yaml(str(rig.path))
+    return dump([a for a in autos if a["id"] != "eigene"]), dump([a for a in autos if a["id"] == "eigene"])
+
+
+async def test_manual_rename_is_followed(rig):
+    entry = await _listening(rig)
+    rig.ent.async_update_entity("light.lampe", new_entity_id="light.zwischen")
+    rig.ent.async_update_entity("light.zwischen", new_entity_id="light.von_hand")
+    rig.ent.async_update_entity("binary_sensor.taste", new_entity_id="binary_sensor.mein_taster")
+    await _settle(rig)
+    own, other = _split(rig)
+    assert "light.von_hand" in own and "binary_sensor.mein_taster" in own and "light.fremde" in own
+    assert "light.lampe" not in own and "light.zwischen" not in own and "binary_sensor.taste" not in own
+    assert "light.lampe" in other  # fremde Automationen fassen wir nicht an
+    # Der gewählte Name bleibt, der nächste Abgleich ändert nichts
+    text = rig.path.read_text()
+    await rig.ids.async_run()
+    await xh.async_sync_automations(rig.hass, [entry])
+    assert rig.id("relais16_ch02", "light") == "light.von_hand" and rig.path.read_text() == text
+
+
+async def test_manual_rename_of_other_devices_entity(rig):
+    await _listening(rig)
+    rig.ent.async_get_or_create("light", "andere", "f1", suggested_object_id="fremde")
+    rig.ent.async_update_entity("light.fremde", new_entity_id="light.flur")
+    await _settle(rig)
+    assert "light.flur" in _split(rig)[0] and "light.fremde" not in _split(rig)[0]
+
+
+async def test_manual_rename_ignored_cases(rig):
+    await _listening(rig)
+    before = rig.path.read_text()
+    reload = async_mock_service(rig.hass, "automation", "reload")
+    # hin und zurück
+    rig.ent.async_update_entity("light.lampe", new_entity_id="light.kurz")
+    rig.ent.async_update_entity("light.kurz", new_entity_id="light.lampe")
+    await _settle(rig)
+    assert rig.path.read_text() == before
+    # Gerät getauscht: die alte ID gehört jetzt einer anderen Entität
+    rig.ent.async_get_or_create("light", "andere", "ersatz", suggested_object_id="ersatz")
+    rig.ent.async_update_entity("light.lampe", new_entity_id="light.lampe_alt")
+    rig.ent.async_update_entity("light.ersatz", new_entity_id="light.lampe")
+    await _settle(rig)
+    assert rig.path.read_text() == before
+    # nirgends verknüpft
+    rig.ent.async_get_or_create("light", "andere", "egal", suggested_object_id="egal")
+    rig.ent.async_update_entity("light.egal", new_entity_id="light.egal_neu")
+    await _settle(rig)
+    assert rig.path.read_text() == before and not reload
+
+
+async def test_manual_rename_stays_if_write_fails(rig):
+    await _listening(rig)
+    before = rig.path.read_text()
+    with patch("homeassistant.util.file.write_utf8_file_atomic", side_effect=OSError):
+        rig.ent.async_update_entity("light.lampe", new_entity_id="light.von_hand")
+        await _settle(rig)
+    assert rig.id("relais16_ch02", "light") == "light.von_hand" and rig.path.read_text() == before
+
+
 async def test_failed_write_rolls_back(rig):
     taste, lampe, entry = await _linked(rig)
     await _load_automations(rig)

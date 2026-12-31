@@ -150,7 +150,7 @@ Entity IDs follow the room and the device name: the plug "Backofen" in the room 
 - New devices get the matching ID on their own, a few seconds after they register
 - If you change the name or room on the device or in Home Assistant, the IDs follow. The history is kept
 - The automations of this integration are updated along with them
-- IDs you set yourself stay as they are
+- IDs you set yourself stay as they are. If you rename an entity by hand, the integration updates its own links and automations after a few seconds, also for entities of other devices (from 0.1.59). If another device has taken over the old ID in the meantime, nothing changes. You have to adjust your own automations, scripts and dashboards yourself
 - IDs used in your automations, scripts, dashboards, YAML files or other integrations stay as well. You get a notification with the suggested ID
 
 Devices that existed before version 0.1.50 keep their IDs until their name or room changes. The service converts them all at once. Without `apply` it only shows the list:

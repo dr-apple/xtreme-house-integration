@@ -1,7 +1,8 @@
 """Entity-IDs folgen Raum und Name des Geräts.
 
 Home Assistant vergibt eine ID nur beim ersten Anmelden und übernimmt spätere Namen und Räume nicht.
-Umbenannt wird nur, was noch die automatisch vergebene ID trägt. Steckt eine ID schon in einer fremden
+Umbenannt wird nur, was noch die automatisch vergebene ID trägt. Von Hand umbenannte IDs werden in den eigenen
+Verknüpfungen und Automationen nachgezogen, egal zu welchem Gerät sie gehören. Steckt eine ID schon in einer fremden
 Automation, einem Skript oder einem Dashboard, bleibt sie und es gibt nur einen Hinweis.
 """
 
@@ -46,6 +47,8 @@ class EntityIds:
         self._kept: set[str] = set()  # Firmware-IDs, die schon benutzt werden und deshalb bleiben
         self._lock = asyncio.Lock()
         self._debounce = Debouncer(hass, _LOGGER, cooldown=WAIT_S, immediate=False, function=self.async_run)
+        self._renamed: dict[str, str] = {}  # umbenannte IDs, die in den eigenen Verknüpfungen noch nachzuziehen sind
+        self._follow = Debouncer(hass, _LOGGER, cooldown=WAIT_S, immediate=False, function=self.async_follow)
 
     @callback
     def async_start(self) -> None:
@@ -59,6 +62,7 @@ class EntityIds:
         await self.async_run()
         self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._changed(_DEVICE_KEYS))
         self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._changed(_ENTITY_KEYS))
+        self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._id_changed)
         self.hass.bus.async_listen(ar.EVENT_AREA_REGISTRY_UPDATED, self._changed(None))
         await self._listen_rooms()
 
@@ -72,6 +76,43 @@ class EntityIds:
             self._debounce.async_schedule_call()
 
         return _on_event
+
+    @callback
+    def _id_changed(self, event: Event) -> None:
+        """Umbenannte Entity-ID merken. Mehrere Schritte hintereinander zählen als einer."""
+        old, new = event.data.get("old_entity_id"), event.data["entity_id"]
+        if event.data["action"] != "update" or not old:
+            return
+        self._renamed = {k: new if v == old else v for k, v in self._renamed.items()}
+        self._renamed.setdefault(old, new)
+        self._renamed = {k: v for k, v in self._renamed.items() if k != v}
+        self._follow.async_schedule_call()
+
+    async def async_follow(self) -> None:
+        """Von Hand umbenannte IDs in den eigenen Verknüpfungen und Automationen übernehmen."""
+        async with self._lock:
+            renames, self._renamed = self._renamed, {}
+            # Trägt inzwischen eine andere Entität die alte ID, ist diese gemeint (Gerät getauscht)
+            registry = er.async_get(self.hass)
+            renames = {k: v for k, v in renames.items() if registry.async_get(k) is None and self.hass.states.get(k) is None}
+            if not renames:
+                return
+            entries = [e for e in self.hass.config_entries.async_entries(DOMAIN) if e.unique_id]
+            own = {module_automation_id(input_key(e.unique_id)) for e in entries}
+            configs = [
+                getattr(a, "raw_config", None) for a in getattr(self.hass.data.get("automation"), "entities", ()) if a.unique_id in own
+            ]
+            ids = set(renames)
+            in_auto = bool(find_ids(json.dumps(configs, default=str, ensure_ascii=False), ids))
+            linked = [[e.options.get("bindings"), e.options.get("written")] for e in entries]
+            if not in_auto and not find_ids(json.dumps(linked, default=str, ensure_ascii=False), ids):
+                return
+            try:
+                await self._update_own(renames, in_auto)
+            except Exception:  # die ID hat der Nutzer gewählt, sie bleibt
+                _LOGGER.exception("Umbenannte Entity-IDs konnten nicht übernommen werden: %s", renames)
+                return
+            _LOGGER.info("Umbenannte Entity-IDs übernommen: %s", renames)
 
     async def _listen_rooms(self) -> None:
         """Den Raum mitlesen, den die Geräte anmelden. Home Assistant übernimmt ihn nur beim ersten Mal."""

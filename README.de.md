@@ -150,7 +150,7 @@ Die Entity-IDs folgen Raum und Gerätename: Steckdose „Backofen“ in der „K
 - Neue Geräte bekommen die passende ID von selbst, einige Sekunden nach dem Anmelden
 - Änderst du Name oder Raum am Gerät oder in Home Assistant, ziehen die IDs nach. Der Verlauf bleibt erhalten
 - Die Automationen der Integration werden dabei mit umgestellt
-- IDs, die du selbst vergeben hast, bleiben
+- IDs, die du selbst vergeben hast, bleiben. Benennst du eine Entität von Hand um, stellt die Integration ihre Verknüpfungen und Automationen nach einigen Sekunden darauf um, auch bei Entitäten anderer Geräte (ab 0.1.59). Trägt inzwischen ein anderes Gerät die alte ID, bleibt alles, wie es ist. Deine eigenen Automationen, Skripte und Dashboards musst du selbst anpassen
 - IDs, die in deinen Automationen, Skripten, Dashboards, YAML-Dateien oder anderen Integrationen stehen, bleiben ebenfalls. Du bekommst eine Benachrichtigung mit dem Vorschlag
 
 Geräte, die es vor Version 0.1.50 schon gab, behalten ihre IDs, bis sich Name oder Raum ändern. Mit dem Dienst gleichst du sie auf einmal an. Ohne `apply` zeigt er nur die Liste:
