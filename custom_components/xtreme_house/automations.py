@@ -141,6 +141,21 @@ def _decide(current, written_fp, expected, label: str, tid: str, conflicts: list
     return current, written_fp
 
 
+def _managed(parts: list[tuple[str | None, dict]], kind: str, written: dict[str, dict], norm=lambda x: x) -> dict[str, int]:
+    """Je Auslöser-ID den Teil, den der Abgleich verwaltet: den von uns geschriebenen, sonst den ersten.
+
+    parts: [(auslöser-id oder None, teil)]. Alles Übrige gehört dem Nutzer.
+    """
+    found: dict[str, int] = {}
+    for i, (tid, part) in enumerate(parts):
+        if not tid:
+            continue
+        ours = written.get(tid, {}).get(kind)
+        if tid not in found or (ours is not None and fingerprint(norm(part)) == ours != fingerprint(norm(parts[found[tid]][1]))):
+            found[tid] = i
+    return found
+
+
 def plan_module_automation(
     existing: list[dict],
     entry_uid: str,
@@ -161,11 +176,15 @@ def plan_module_automation(
     module_id = module_automation_id(entry_uid)
     cur = next((a for a in existing if a.get("id") == module_id), None)
     cur_triggers = list((cur or {}).get("triggers", (cur or {}).get("trigger", [])))
-    cur_choose: list[dict] = []
-    for act in (cur or {}).get("actions", (cur or {}).get("action", [])):
-        cur_choose.extend(act.get("choose", []))
-    trig_by_id = {t["id"]: t for t in cur_triggers if "id" in t}
-    branch_by_id = {b_id: b for b in cur_choose if (b_id := _branch_id(b))}
+    cur_actions = list((cur or {}).get("actions", (cur or {}).get("action", [])))
+    trigger_parts = [(t.get("id"), t) for t in cur_triggers]
+    # Stelle jedes Zweigs: (Aktion, Position im Auswahlblock)
+    places = [(a, i) for a, act in enumerate(cur_actions) for i in range(len(act.get("choose") or []))]
+    branch_parts = [(_branch_id(b), b) for b in (cur_actions[a]["choose"][i] for a, i in places)]
+    trig_at = _managed(trigger_parts, "t", written, normalize_trigger)
+    branch_at = _managed(branch_parts, "b", written)
+    trig_by_id = {tid: cur_triggers[i] for tid, i in trig_at.items()}
+    branch_by_id = {tid: branch_parts[i][1] for tid, i in branch_at.items()}
 
     ids = list(trig_by_id)
     for tid in list(expected) + list(written) + list(branch_by_id):
@@ -174,8 +193,8 @@ def plan_module_automation(
 
     conflicts: list[str] = []
     new_written: dict[str, dict] = {}
-    out_triggers: list[dict] = []
-    out_branches: list[dict] = []
+    triggers: dict[str, dict] = {}
+    branches: dict[str, dict] = {}
     for tid in ids:
         exp_t, exp_b = expected.get(tid, (None, None))
         w = written.get(tid, {})
@@ -187,13 +206,18 @@ def plan_module_automation(
         t, t_fp = _decide(trig_by_id.get(tid), w.get("t"), exp_t, "Auslöser", tid, conflicts, normalize_trigger)
         b, b_fp = _decide(branch_by_id.get(tid), w.get("b"), exp_b, "Aktion", tid, conflicts)
         if t is not None:
-            out_triggers.append(t)
+            triggers[tid] = t
         if b is not None:
-            out_branches.append(b)
+            branches[tid] = b
         if t_fp is not None or b_fp is not None:
             new_written[tid] = {"t": t_fp, "b": b_fp}
 
-    if not out_triggers and not out_branches:
+    if force:
+        out_triggers, out_actions = list(triggers.values()), [{"choose": list(branches.values())}] if branches else []
+    else:
+        out_triggers = _place(trigger_parts, trig_at, triggers)
+        out_actions = _place_branches(cur_actions, places, branch_parts, branch_at, branches, set(expected) | set(written))
+    if not out_triggers and not out_actions:
         return [a for a in existing if a is not cur], {}, conflicts
     if cur is None:
         result = {
@@ -215,9 +239,46 @@ def plan_module_automation(
     result.pop("trigger", None)
     result.pop("action", None)
     result["triggers"] = out_triggers
-    result["actions"] = [{"choose": out_branches}] if out_branches else []
+    result["actions"] = out_actions
     merged = [result if a is cur else a for a in existing] if cur is not None else existing + [result]
     return merged, new_written, conflicts
+
+
+def _place(parts: list[tuple[str | None, dict]], managed: dict[str, int], decided: dict[str, dict]) -> list[dict]:
+    """Verwaltete Teile an ihrer Stelle ersetzen, eigene behalten, neue hinten anfügen."""
+    tid_at = {i: tid for tid, i in managed.items()}
+    out = [decided.get(tid_at[i]) if i in tid_at else part for i, (_, part) in enumerate(parts)]
+    return [part for part in out if part is not None] + [part for tid, part in decided.items() if tid not in managed]
+
+
+def _place_branches(
+    actions: list[dict],
+    places: list[tuple[int, int]],
+    parts: list[tuple[str | None, dict]],
+    managed: dict[str, int],
+    decided: dict[str, dict],
+    ours: set[str],
+) -> list[dict]:
+    """Zweige in die vorhandenen Aktionen einsetzen. Aktionen neben dem Auswahlblock und sein Standard bleiben."""
+    # Neue Zweige kommen in den Block mit unseren Zweigen, nie in einen Block des Nutzers
+    main = next((places[i][0] for i in sorted(managed[tid] for tid in managed if tid in ours)), None)
+    new = [branch for tid, branch in decided.items() if tid not in managed]
+    out = []
+    for a, act in enumerate(actions):
+        if not act.get("choose"):
+            out.append(act)
+            continue
+        here = [i for i, (at, _) in enumerate(places) if at == a]
+        first = here[0]
+        choose = _place([parts[i] for i in here], {tid: i - first for tid, i in managed.items() if i in here},
+                        {tid: decided[tid] for tid, i in managed.items() if i in here and tid in decided})
+        if a == main:
+            choose += new
+        if choose or act.get("default"):
+            out.append({**act, "choose": choose})
+    if main is None and new:
+        out.insert(0, {"choose": new})
+    return out
 
 
 def rename_in_module(
@@ -236,17 +297,17 @@ def rename_in_module(
         return existing, written
     new = replace_ids(cur, renames)
 
-    def _prints(auto: dict) -> tuple[dict, dict]:
-        triggers = {t["id"]: fingerprint(normalize_trigger(t)) for t in auto.get("triggers", auto.get("trigger", [])) if "id" in t}
-        choose = [b for act in auto.get("actions", auto.get("action", [])) for b in act.get("choose", [])]
-        return triggers, {tid: fingerprint(b) for b in choose if (tid := _branch_id(b))}
+    def _prints(auto: dict) -> tuple[list, list]:
+        choose = [b for act in auto.get("actions", auto.get("action", [])) for b in act.get("choose") or []]
+        return (
+            [(t.get("id"), fingerprint(normalize_trigger(t))) for t in auto.get("triggers", auto.get("trigger", []))],
+            [(_branch_id(b), fingerprint(b)) for b in choose],
+        )
 
-    (old_t, old_b), (new_t, new_b) = _prints(cur), _prints(new)
-    result = {}
-    for tid, state in written.items():
-        t, b = state.get("t"), state.get("b")
-        result[tid] = {
-            "t": new_t[tid] if t is not None and old_t.get(tid) == t else t,
-            "b": new_b[tid] if b is not None and old_b.get(tid) == b else b,
-        }
+    # Alter Fingerabdruck -> neuer, Stelle für Stelle
+    moved_t, moved_b = (dict(zip(old, (fp for _, fp in new_))) for old, new_ in zip(_prints(cur), _prints(new)))
+    result = {
+        tid: {"t": moved_t.get((tid, state.get("t")), state.get("t")), "b": moved_b.get((tid, state.get("b")), state.get("b"))}
+        for tid, state in written.items()
+    }
     return [new if a is cur else a for a in existing], result

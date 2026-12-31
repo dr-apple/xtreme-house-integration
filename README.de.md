@@ -121,7 +121,9 @@ Die Automation wird **nur** geschrieben, wenn du den Dienst aufrufst:
 service: xtreme_house.sync_automations
 ```
 
-Beim Neustart oder beim Speichern der Optionen wird sie nicht verändert.
+Beim Neustart oder beim Speichern der Optionen wird sie nicht verändert. Nur umbenannte [Entity-IDs](#entity-ids) werden von selbst nachgezogen.
+
+Der Abgleich ersetzt nur, was die Integration selbst geschrieben hat. Deine Änderungen bleiben: geänderte Zweige und Auslöser, eigene Zweige und Auslöser, der Standard-Zweig sowie Aktionen vor oder nach dem Auswahlblock (die letzten beiden ab 0.1.60). Der Modus wird immer auf `parallel` gesetzt.
 
 Die Auslöser, einer pro Taster und Geste:
 

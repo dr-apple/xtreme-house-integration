@@ -121,7 +121,9 @@ The automation is **only** written when you call the service:
 service: xtreme_house.sync_automations
 ```
 
-It is never changed on restart or when you save the options.
+It is never changed on restart or when you save the options. Only renamed [entity IDs](#entity-ids) are updated on their own.
+
+The sync only replaces what the integration wrote itself. Your changes stay: edited branches and triggers, your own branches and triggers, the default branch, and actions before or after the choose block (the last two from 0.1.60). The mode is always set to `parallel`.
 
 The triggers, one per button and gesture:
 
