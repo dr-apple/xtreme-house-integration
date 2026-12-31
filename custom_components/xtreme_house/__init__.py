@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from importlib.util import find_spec
 import logging
 
 import voluptuous as vol
@@ -48,6 +49,9 @@ from .plan_mqtt import PlanLink, has_plan
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = ["update"]
+# IR-Proxy (Sender und Empfänger) erst ab Home Assistant 2026.6
+if find_spec("homeassistant.components.infrared") and find_spec("infrared_protocols"):
+    PLATFORMS.append("infrared")
 
 # Testaufbau: Eingangsmodul, Relais-Modul und Dimmer-Modul (Kennungen aus der Entitätsregistrierung)
 TEST_INPUT_UID = "xh16io"
