@@ -37,7 +37,7 @@ The integration with both modules and a newly found DC dimmer:
 
 - Home Assistant 2025.8 or newer
 - MQTT integration with a broker the modules are connected to
-- Input module firmware `xh16io` 0.1.13 or newer, tested with 0.1.27
+- Input module firmware `xh16io` 0.1.13 or newer, tested with 0.1.39. From 0.1.39 buttons that belong together (light 1 to 4, shutter open/close) share one device, which needs the integration from 0.1.62. Links and entity IDs stay the same
 - Relay module firmware `relais16` 0.1.21 or newer, tested with 0.1.28
 - Optional: [DC dimmer](https://github.com/dr-apple/xtreme-house-dc-dimmer) firmware, tested with 0.2.21
 - Optional: [xtreme house 1L](https://github.com/dr-apple/xtreme-house-1l) firmware for the Shelly 1L, one relay with two inputs. Needs integration 0.1.55 or later

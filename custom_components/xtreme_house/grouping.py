@@ -21,8 +21,8 @@ IR_MODEL = "IR Bridge"
 _CHANNEL_ID = re.compile(r"^(?P<base>.+)_(?P<kind>ch|rl)(?P<num>\d{2})$")
 
 # Die IR Bridge legt je Gerätename ein Gerät an, der Raum steckt als Prüfsumme mit in der Kennung: <kennung>_g01_3fa2.
-# Es ist kein eigenes Modul, die Befehle darin gehören zur Bridge
-_IR_GROUP = re.compile(r"^(?P<base>xhir_.+)_g\d{2}(?:_[0-9a-f]{4})?$")
+# Es ist kein eigenes Modul, die Befehle darin gehören zur Bridge. Das Eingangsmodul fasst so Taster zusammen: <kennung>_g07
+_GROUP = re.compile(r"^(?P<base>.+)_g\d{2}(?:_[0-9a-f]{4})?$")
 
 
 @dataclass
@@ -76,7 +76,7 @@ def channel_name(
     if ident is None or ident in idents:
         return device_name
     label = channel_label(entity_name)
-    if any(_IR_GROUP.match(i) for i in idents):
+    if any(_GROUP.match(i) for i in idents):
         return f"{device_name} {label}".strip()
     # Zu-Seite eines Tores: das Gerät gehört dem Nachbarkanal desselben Moduls
     if any((m := _CHANNEL_ID.match(i)) and m["base"] == ident.rpartition("_")[0] for i in idents):
@@ -95,7 +95,7 @@ def group_devices(devices: Iterable[dict]) -> list[Module]:
         if dev.get("manufacturer") != MANUFACTURER:
             continue
         for ident in dev.get("identifiers", []):
-            if _IR_GROUP.match(ident):
+            if _GROUP.match(ident):
                 continue
             match = _CHANNEL_ID.match(ident)
             if match:

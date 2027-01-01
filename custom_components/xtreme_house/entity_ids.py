@@ -23,8 +23,9 @@ from homeassistant.helpers.storage import Store
 
 from .automations import module_automation_id, rename_in_module
 from .const import DOMAIN, SYNC_LOCK
+from .discovery import async_own_devices
 from .firmware import input_key
-from .grouping import MANUFACTURER
+from .grouping import MANUFACTURER, entity_channel
 from .naming import find_ids, matches, object_id, replace_ids
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,6 +45,7 @@ class EntityIds:
         self._store: Store = Store(hass, 1, f"{DOMAIN}.entity_ids")
         self._data: dict | None = None
         self._seen: dict[str, str] = {}  # zuletzt vom Gerät gemeldeter Raum je MQTT-Kennung
+        self._where: dict[tuple[str, str], tuple[str, str | None]] = {}  # (Domäne, unique_id) -> gemeldetes Gerät, Name
         self._kept: set[str] = set()  # Firmware-IDs, die schon benutzt werden und deshalb bleiben
         self._lock = asyncio.Lock()
         self._debounce = Debouncer(hass, _LOGGER, cooldown=WAIT_S, immediate=False, function=self.async_run)
@@ -126,11 +128,18 @@ class EntityIds:
             if MANUFACTURER not in str(msg.payload):
                 return
             try:
-                device = json.loads(msg.payload)["device"]
+                config = json.loads(msg.payload)
+                device = config["device"]
                 idents, room = device["identifiers"], str(device.get("suggested_area") or "")
             except (ValueError, KeyError, TypeError):
                 return
-            for ident in [idents] if isinstance(idents, str) else idents:
+            idents = [idents] if isinstance(idents, str) else idents
+            if idents and config.get("unique_id") and config.get("has_entity_name") and "name" in config:
+                place = (msg.topic.removeprefix(f"{prefix}/").split("/")[0], config["unique_id"])
+                if self._where.get(place) != (idents[0], config["name"]):
+                    self._where[place] = (idents[0], config["name"])
+                    self._debounce.async_schedule_call()
+            for ident in idents:
                 if room and self._seen.get(ident) != room:
                     self._seen[ident] = room
                     self._debounce.async_schedule_call()
@@ -140,14 +149,46 @@ class EntityIds:
         except Exception:  # ohne Raum vom Gerät gilt weiter der in Home Assistant eingestellte
             _LOGGER.exception("Räume der Geräte können nicht mitgelesen werden")
 
+    # ------------------------------------------------------------------ Gerät
+    def _apply_devices(self) -> None:
+        """Entitäten an das Gerät hängen, das ihr Modul meldet, und leere Geräte entfernen.
+
+        Home Assistant legt ein neues Gerät zwar an, hängt vorhandene Entitäten aber erst nach einem Neustart um.
+        Das alte Gerät bliebe danach leer stehen.
+        """
+        devreg, entreg = dr.async_get(self.hass), er.async_get(self.hass)
+        own = async_own_devices(self.hass)
+        old: set[str] = set()
+        for (domain, uid), (ident, name) in self._where.items():
+            entity_id = entreg.async_get_entity_id(domain, "mqtt", uid)
+            target = own.get(ident)
+            if entity_id is None or target is None:
+                continue
+            entry = entreg.async_get(entity_id)
+            channel = entity_channel(uid)
+            if channel and channel != ident and (single := own.get(channel)):
+                old.add(single.id)
+            if entry.device_id == target.id:
+                continue
+            source = devreg.async_get(entry.device_id) if entry.device_id else None
+            if source is None or source.manufacturer != MANUFACTURER:
+                continue
+            old.add(source.id)
+            entreg.async_update_entity(entity_id, device_id=target.id, original_name=name)
+        for device_id in old:
+            device = devreg.async_get(device_id)
+            if device and device.manufacturer == MANUFACTURER and not er.async_entries_for_device(entreg, device_id, True):
+                devreg.async_remove_device(device_id)
+
     # ------------------------------------------------------------------ Räume
     def _apply_rooms(self, data: dict) -> None:
         """Am Gerät geänderten Raum übernehmen. Einen in Home Assistant gewählten Raum nie überschreiben."""
         devreg, areareg = dr.async_get(self.hass), ar.async_get(self.hass)
+        own = async_own_devices(self.hass)
         for ident, room in self._seen.items():
             known = data["rooms"].get(ident)
-            device = devreg.async_get_device(identifiers={("mqtt", ident)})
-            if known == room or device is None or device.manufacturer != MANUFACTURER:
+            device = own.get(ident)
+            if known == room or device is None:
                 continue
             data["rooms"][ident] = room
             area = areareg.async_get_area(device.area_id) if device.area_id else None
@@ -183,6 +224,7 @@ class EntityIds:
                 if self._data is None:
                     self._data, first = {"ids": {}, "rooms": {}}, True
             before = json.dumps(self._data, sort_keys=True)
+            self._apply_devices()
             self._apply_rooms(self._data)
             ids, todo = self._data["ids"], []
             for entry, wanted in self._wanted():

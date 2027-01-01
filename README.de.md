@@ -37,7 +37,7 @@ Die Integration mit beiden Modulen und einem neu gefundenen DC-Dimmer:
 
 - Home Assistant 2025.8 oder neuer
 - MQTT-Integration mit dem Broker, an dem die Module hängen
-- Firmware Eingangsmodul `xh16io` ab 0.1.13, getestet mit 0.1.27
+- Firmware Eingangsmodul `xh16io` ab 0.1.13, getestet mit 0.1.39. Ab 0.1.39 stehen zusammengehörige Taster (Licht 1 bis 4, Rollladen öffnen/schließen) in einem gemeinsamen Gerät, dafür ist die Integration ab 0.1.62 nötig. Verknüpfungen und Entity-IDs bleiben gleich
 - Firmware Relaismodul `relais16` ab 0.1.21, getestet mit 0.1.28
 - Optional: Firmware [DC-Dimmer](https://github.com/dr-apple/xtreme-house-dc-dimmer), getestet mit 0.2.21
 - Optional: Firmware [xtreme house 1L](https://github.com/dr-apple/xtreme-house-1l) für den Shelly 1L, ein Relais mit zwei Eingängen. Nötig ist die Integration ab 0.1.55

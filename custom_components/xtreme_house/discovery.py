@@ -21,6 +21,14 @@ def _devices(devreg: dr.DeviceRegistry):
         yield devreg.async_get(item) if isinstance(item, str) else item
 
 
+def async_own_devices(hass: HomeAssistant) -> dict[str, dr.DeviceEntry]:
+    """Alle xtreme-house-Geräte nach ihrer MQTT-Kennung."""
+    return {
+        ident: d for d in _devices(dr.async_get(hass)) if d.manufacturer == MANUFACTURER
+        for domain, ident in d.identifiers if domain == "mqtt"
+    }
+
+
 def async_module_device(hass: HomeAssistant, key: str) -> dr.DeviceEntry | None:
     """Hauptgerät eines Moduls, wie es das Modul über MQTT anmeldet."""
     return next(
