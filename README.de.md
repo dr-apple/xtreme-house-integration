@@ -62,7 +62,7 @@ Einstellungen → Geräte & Dienste → **xtreme house** → Zahnrad bei **16 Ka
 
    ![Taster-Kanal und Tastermodus](docs/images/dialog-taster.png)
 
-2. Einen oder mehrere Ausgänge und die Aktion wählen. Passende Ausgänge sind nach Name und Raum vorgeschlagen, überflüssige entfernst du mit dem X.
+2. Einen oder mehrere Ausgänge und die Aktion wählen. Passende Ausgänge aus demselben Raum sind nach dem Namen vorgeschlagen, andere Taster stehen nicht zur Wahl. Kanäle ohne Raum zählen für jeden Raum, überflüssige entfernst du mit dem X.
 
    ![Ausgänge und Aktion](docs/images/dialog-ausgaenge.png)
 

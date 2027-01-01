@@ -74,6 +74,11 @@ def has_inputs(key: str) -> bool:
     return kind not in _OUTPUT_ONLY
 
 
+def is_target(key: str) -> bool:
+    """Lässt sich das Modul schalten? Eingangsmodule und die Eingänge von 2.5, 1L und S-Mini melden nur Taster."""
+    return _type_of(key) != "xh16io" and not is_input_part(key)
+
+
 def is_ir(key: str) -> bool:
     """IR Bridge: Eingänge sind gespeicherte Fernbedienungs-Befehle. Sie kennt nur kurz und lang."""
     return _type_of(key) == "xhir"

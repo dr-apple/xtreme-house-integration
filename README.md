@@ -62,7 +62,7 @@ Settings → Devices & services → **xtreme house** → gear icon next to **16 
 
    ![Button channel and press mode](docs/images/dialog-taster.png)
 
-2. Pick one or more outputs and the action. Matching outputs are suggested by name and room, remove the ones you do not need with the X.
+2. Pick one or more outputs and the action. Matching outputs in the same room are suggested by name, other buttons are not offered. Channels without a room count for every room, remove the ones you do not need with the X.
 
    ![Outputs and action](docs/images/dialog-ausgaenge.png)
 

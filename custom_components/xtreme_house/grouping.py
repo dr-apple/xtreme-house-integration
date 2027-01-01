@@ -163,6 +163,7 @@ def suggest_targets(
 
     Jedes Namenswort, das ein Wort des Ziels trifft (gleich oder Wortanfang), zählt doppelt,
     ein gleicher Raum einmal dazu. Kanalnummern spielen keine Rolle.
+    Sind beide Räume bekannt und verschieden, passt es nicht: „Licht rechts“ gibt es in vielen Räumen.
     Kanäle ohne Namensbezug werden nicht vorgeschlagen.
     """
     wanted = _words(source_name)
@@ -170,6 +171,8 @@ def suggest_targets(
     for module in modules:
         for channel in module.channels:
             if channel.name.lower() == "belegt":
+                continue
+            if source_area and channel.area and channel.area != source_area:
                 continue
             target_words = _words(channel.name)
             hits = sum(1 for w in wanted if any(_same_word(w, t) for t in target_words))

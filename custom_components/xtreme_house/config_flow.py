@@ -24,7 +24,7 @@ from homeassistant.helpers.selector import (
 from .binding import ACTIONS, HOLD_RUN_ACTIONS, MODES, action_for, make_binding
 from .const import CONF_WEB_PASSWORD, DOMAIN
 from .discovery import async_find_modules
-from .firmware import has_inputs, input_key, is_input_part, is_ir
+from .firmware import has_inputs, input_key, is_input_part, is_ir, is_target
 from .grouping import refresh_kinds, suggest_targets
 from .plan import ACTION_NAMES, DAY_NAMES, WITH_VALUE, check_slots, slot_text
 from .plan_mqtt import PlanLink, has_plan
@@ -71,6 +71,12 @@ def _target_options(modules) -> list[SelectOptionDict]:
         for m in modules
         for c in m.channels
     ]
+
+
+def _target_modules(hass, own_key: str, bindings: list[dict] | None = None) -> list:
+    """Module, die man schalten kann. Schon verknüpfte bleiben wählbar, sonst ließe sich das Formular nicht speichern."""
+    linked = {t["module"] for b in bindings or [] for t in b["targets"]}
+    return [m for m in async_find_modules(hass) if m.key != own_key and (is_target(m.key) or m.key in linked)]
 
 
 class XtremeHouseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -172,7 +178,7 @@ class XtremeHouseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_pair_target(self, user_input: dict | None = None) -> FlowResult:
         """Zielmodul für die 1:1-Verknüpfung wählen."""
-        others = [m for m in async_find_modules(self.hass) if m.key != self._key]
+        others = _target_modules(self.hass, self._key)
         if not others:
             return self.async_abort(reason="no_targets")
         if user_input is not None:
@@ -192,8 +198,7 @@ class XtremeHouseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         own = next((m for m in async_find_modules(self.hass) if m.key == self._key), None)
         if own is None or not own.channels:
             return self.async_abort(reason="no_channels")
-        all_modules = async_find_modules(self.hass)
-        scope = self._scope if self._scope is not None else [m for m in all_modules if m.key != self._key]
+        scope = self._scope if self._scope is not None else _target_modules(self.hass, self._key)
         options = _target_options(scope)
 
         if user_input is not None:
@@ -381,8 +386,8 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
         own = self._own_module()
         if own is None or not own.channels:
             return self.async_abort(reason="no_channels")
-        scope = [m for m in async_find_modules(self.hass) if m.key != own.key]
         bindings = self._bindings()
+        scope = _target_modules(self.hass, own.key, bindings)
         is_simple = lambda b: b["mode"] == "single" and b["action"] in ("toggle", "open", "close") and len(b["targets"]) == 1
         own_numbers = {c.number for c in own.channels}
 
@@ -475,8 +480,7 @@ class XtremeHouseOptionsFlow(config_entries.OptionsFlow):
         """Ziele und Aktion wählen. Vorschläge nach Name und Raum sind vorausgewählt."""
         errors: dict[str, str] = {}
         own = self._own_module()
-        # Das eigene Eingangsmodul ist kein Ausgang
-        modules = [m for m in async_find_modules(self.hass) if m.key != own.key]
+        modules = _target_modules(self.hass, own.key)
         source = next(c for c in own.channels if c.number == self._channel)
         if user_input is not None:
             targets = [_parse_target(v) for v in user_input["targets"]]
